@@ -54,7 +54,10 @@ async function labPage(token) {
   const running = state.active && !state.active.done;
   const again = () => render(true);
   const problem = h('div');
-  const act = (fn) => async (e) => { e?.preventDefault(); try { await fn(e); } catch (err) { problem.replaceChildren(errorBox(err)); } };
+  const markProblem = h('div');
+  const act = (fn, box = problem) => async (e) => { e?.preventDefault(); try { await fn(e); } catch (err) { box.replaceChildren(errorBox(err)); } };
+  // On narrow windows the answer sits below the list, so bring it into view.
+  const openTest = async () => { await again(); if (innerWidth <= 760) document.querySelector('#test')?.scrollIntoView(); };
 
   const name = h('input', { value: runs.length ? 'After fixes' : 'Before fixes', maxlength: 60, required: true });
   const controls = h('section', { cls: 'card' },
@@ -78,11 +81,11 @@ async function labPage(token) {
   const mark = (passed) => act(async () => {
     await api('mark', { result_id: t.result_id, passed, cause: cause.value });
     if (passed !== null) lab.test = (shown.slice(shown.indexOf(t) + 1).find((x) => x.result_id && x.passed === null) || t).test_id;
-    await again();
-  });
+    await openTest();
+  }, markProblem);
   const filters = [['all', 'All'], ['todo', 'To mark'], ['failed', 'Failed']];
   const [cls, label] = t ? statusOf(t) : [];
-  const detail = t ? h('section', { cls: 'card', 'aria-label': `Test ${t.test_id}` },
+  const detail = t ? h('section', { cls: 'card', id: 'test', 'aria-label': `Test ${t.test_id}` },
     h('div', { cls: 'row' }, h('h2', {}, `Test ${t.test_id}`), h('span', { cls: `tag ${cls === 'fail' ? 'fail' : cls === 'pass' ? '' : 'wait'}` }, label), h('span', { cls: 'muted small' }, `${t.category.replaceAll('_', ' ')}, ${t.language === 'es' ? 'Spanish' : 'English'}`)),
     h('h3', {}, 'Customer'), h('div', { cls: 'says' }, t.question),
     h('h3', {}, 'Expected'), h('p', {}, t.expected_result), h('p', { cls: 'small muted' }, t.must_handoff ? 'A person must take over.' : 'No handoff needed.'),
@@ -91,7 +94,7 @@ async function labPage(token) {
       !state.publicMode && h('div', { cls: 'row' },
         h('button', { type: 'button', disabled: t.handed_off !== t.must_handoff, onclick: mark(1) }, 'Pass'),
         h('label', {}, 'Cause of failure', cause), h('button', { type: 'button', cls: 'plain', onclick: mark(0) }, 'Fail'),
-        t.passed !== null && h('button', { type: 'button', cls: 'plain', onclick: mark(null) }, 'Clear mark'))])
+        t.passed !== null && h('button', { type: 'button', cls: 'plain', onclick: mark(null) }, 'Clear mark')), !state.publicMode && t.passed === null && h('p', { cls: 'small muted' }, 'Pass or Fail saves your mark and opens the next answer.'), markProblem])
     : h('section', { cls: 'card' }, h('p', { cls: 'muted' }, lab.filter === 'todo' ? 'Nothing left to mark in this run.' : 'No failed tests in this run.'));
 
   if (state.publicMode && !runs.length) controls.replaceChildren(h('p', { cls: 'muted' }, 'No test run yet.'));
@@ -100,7 +103,7 @@ async function labPage(token) {
       h('div', { cls: 'head' },
         h('div', { cls: 'row', role: 'group', 'aria-label': 'Filter tests' }, filters.map(([k, l]) => h('button', { type: 'button', cls: k === lab.filter ? '' : 'plain', 'aria-pressed': String(k === lab.filter), onclick: () => { lab.filter = k; again(); } }, l))),
         h('ul', { cls: 'list tickets' }, shown.map((x) => { const [c, l] = statusOf(x);
-          return h('li', {}, h('button', { type: 'button', cls: 'ticket', 'aria-current': x === t && 'true', onclick: () => { lab.test = x.test_id; again(); } }, h('b', {}, x.test_id), h('span', {}, h('q', {}, x.question), h('em', { cls: c }, l)))); }))),
+          return h('li', {}, h('button', { type: 'button', cls: 'ticket', 'aria-current': x === t && 'true', onclick: () => { lab.test = x.test_id; openTest(); } }, h('b', {}, x.test_id), h('span', {}, h('q', {}, x.question), h('em', { cls: c }, l)))); }))),
       detail));
   if (running) timer = setTimeout(again, 1500);
 }

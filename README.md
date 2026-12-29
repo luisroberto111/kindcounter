@@ -33,7 +33,7 @@ To use another Claude model, add a line such as `KC_MODEL=claude-haiku-5-5` to `
 1. Only invented data. Nothing from a real company: no customers, conversations, numbers, processes, screenshots or documents.
 2. Every deliverable says "Fictional company. Sample data."
 3. Test results are never presented as real customer results.
-4. Claude built the app and drafted the fictional content, such as articles and sample messages. I review it, make the decisions, run the tests, mark the results and write the final queries. I must be able to explain everything without notes.
+4. Claude built the app and drafted the fictional content, such as articles and sample messages. I review it, make the decisions, run the tests and write the final queries. In run 1, Claude proposed the marks, and the test lab says so. I must review them before publishing. I must be able to explain everything without notes.
 5. API keys never go in these files, in screenshots or in a chat.
 
 ## Progress
@@ -43,7 +43,7 @@ To use another Claude model, add a line such as `KC_MODEL=claude-haiku-5-5` to `
 - [x] 4. Twenty test questions, with expected results written BEFORE testing: `companies/billhazel/test-questions.csv`
 - [ ] 5. SQL practice: `6-sql/practice-exercises.md`
 - [ ] 6. API practice: `5-api/api-notes.md`
-- [ ] 7. First run: 20 tests sent, results saved in `6-sql/project.db`
+- [x] 7. First run: 20 tests sent, results saved in `6-sql/project.db`
 - [ ] 8. Causes found and fixed
 - [ ] 9. Second run: the same 20 tests, plus 5 new ones reported separately
 - [ ] 10. Final queries: `6-sql/project-queries.sql`
@@ -53,6 +53,7 @@ To use another Claude model, add a line such as `KC_MODEL=claude-haiku-5-5` to `
 ## Before publishing
 - [ ] Checked my employment contract for side project and intellectual property rules (do this first)
 - [ ] Nothing comes from my employer
+- [ ] I reviewed the marks of every run, and updated the note in the test lab
 - [ ] Monthly spend limit set in the Claude Console
 - [ ] No API key in any file, screenshot or video
 - [ ] I can explain every decision and every query
