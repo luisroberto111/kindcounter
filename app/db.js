@@ -51,7 +51,7 @@ export const listResults = (db, runId) => db.prepare(`
   ORDER BY t.test_id`).all(runId);
 
 // The home page story. It exists only if the test failed in one run and its latest marked answer passed.
-export function getStory(db, { testId, change }) {
+export function getStory(db, { testId, change, english }) {
   if (!testId) return { status: 'empty' };
   const rows = db.prepare(`
     SELECT t.question, t.language, t.expected_result, x.response, x.handed_off, x.passed, x.failure_cause, r.run_name
@@ -60,7 +60,7 @@ export function getStory(db, { testId, change }) {
   const after = rows.at(-1), before = rows.findLast((r) => r.passed === 0);
   if (!before || !after.passed) return { status: 'not_ready', testId };
   if (!change) return { status: 'no_change', testId };
-  return { status: 'ok', testId, change, before, after };
+  return { status: 'ok', testId, change, english, before, after };
 }
 
 export function markResult(db, id, passed, cause) {

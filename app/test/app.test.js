@@ -51,7 +51,7 @@ test('marking needs a cause for failures, and counts are right', () => {
 });
 
 test('the home page story needs a real failure followed by a pass', () => {
-  assert.deepEqual(parseFeatured('# x\n\n## Test number\n7\n\n## What I changed\nAdded it.\n'), { testId: 7, change: 'Added it.' });
+  assert.deepEqual(parseFeatured('# x\n\n## Test number\n7\n\n## What I changed\nAdded it.\n'), { testId: 7, change: 'Added it.', english: '' });
   assert.ok('testId' in loadFeatured());
   const db = openDb(tempDb());
   syncTests(db);

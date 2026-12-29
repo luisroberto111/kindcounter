@@ -88,7 +88,7 @@ export const loadTests = () => parseCsv(read(COMPANY, 'test-questions.csv'));
 // The failure chosen for the home page: a test number and a sentence or two about the change.
 export function parseFeatured(text) {
   const part = (name) => (noComments(text).split(new RegExp(`^## ${name}[ \\t]*$`, 'm'))[1] || '').split(/^## /m)[0].trim();
-  return { testId: Number(part('Test number').match(/\d+/)?.[0]) || null, change: part('What I changed') };
+  return { testId: Number(part('Test number').match(/\d+/)?.[0]) || null, change: part('What I changed'), english: part('In English') };
 }
 export const loadFeatured = () => parseFeatured(read('7-case-study', 'featured-fix.md'));
 

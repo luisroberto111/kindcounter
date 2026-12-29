@@ -18,6 +18,7 @@ function storySection(s) {
   return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' },
     h('p', { cls: 'small muted' }, `One failure and its fix: test ${s.testId}`),
     h('blockquote', { lang: s.before.language }, s.before.question),
+    s.english && h('div', { cls: 'notice' }, markdown(s.english)),
     h('p', {}, h('strong', {}, 'A correct answer: '), h('span', { lang: s.before.language }, s.before.expected_result)),
     h('div', { cls: 'pair' }, answer(s.before, 'fail', 'Failed'), answer(s.after, 'pass', 'Passed')),
     h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What I changed'), markdown(s.change))));

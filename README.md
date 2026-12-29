@@ -33,7 +33,7 @@ To use another Claude model, add a line such as `KC_MODEL=claude-haiku-5-5` to `
 1. Only invented data. Nothing from a real company: no customers, conversations, numbers, processes, screenshots or documents.
 2. Every deliverable says "Fictional company. Sample data."
 3. Test results are never presented as real customer results.
-4. Claude built the app and drafted the fictional content, such as articles and sample messages. I review it, make the decisions, run the tests and write the final queries. In run 1, Claude proposed the marks, and the test lab says so. I must review them before publishing. I must be able to explain everything without notes.
+4. Claude built the app and drafted the fictional content, such as articles and sample messages. I review it, make the decisions, run the tests and write the final queries. In runs 1 and 2, Claude proposed the marks, and the test lab says so. I must review them before publishing. I must be able to explain everything without notes.
 5. API keys never go in these files, in screenshots or in a chat.
 
 ## Progress
@@ -44,7 +44,7 @@ To use another Claude model, add a line such as `KC_MODEL=claude-haiku-5-5` to `
 - [ ] 5. SQL practice: `6-sql/practice-exercises.md`
 - [ ] 6. API practice: `5-api/api-notes.md`
 - [x] 7. First run: 20 tests sent, results saved in `6-sql/project.db`
-- [ ] 8. Causes found and fixed
+- [x] 8. Causes found and fixed
 - [ ] 9. Second run: the same 20 tests, plus 5 new ones reported separately
 - [ ] 10. Final queries: `6-sql/project-queries.sql`
 - [ ] 11. Case study: `7-case-study/case-study.md`
