@@ -1,5 +1,6 @@
 import { main, h, icon, api, head, show, errorBox, markdown, fact, bars, chart, rowsOf } from './ui.js';
 import { helpPage, chatPage, requestPage, inboxPage, customersPage, articlesPage, reportsPage } from './support.js';
+import { STEPS, startTour, drawTour } from './tour.js';
 
 let state, lab = { run: null, test: null, filter: 'all' }, timer, view = 0;
 
@@ -32,6 +33,14 @@ const CREDITS = [
   ['My part', ['Chose the idea: a help desk and a made-up invoicing company that uses it', 'Decided how it should work, with a live AI chat and one real failure shown openly', 'Approved the test questions before the first run', 'Reviewed every mark in the three test runs', 'Set the spending limit and published the site']],
   ['Claude, an AI assistant', ['Wrote the code, the design and the SQL queries', 'Drafted the help articles, the agent\'s instructions and the test questions', 'Proposed the marks and the fixes', 'Wrote the first version of the case study']]];
 
+// Add a link here and its button appears in "About me".
+const CONTACT = { linkedin: '', email: '' };
+const aboutSection = () => h('section', { cls: 'card about-me', id: 'about', tabindex: -1, 'aria-label': 'About me' }, h('h2', {}, 'About me'),
+  h('p', {}, 'I\'m Roberto Collao. I lead a customer support team at a software company. I started there as a support agent in 2023 and became team lead in 2025. I work remotely from Bolivia, in Spanish and English.'),
+  h('p', {}, 'I created KindCounter, with an AI assistant writing the code, to show how I think about support: let AI answer what it can, pass the rest to a person with the full story, test every answer, and use data to find problems before customers report them.'),
+  h('div', { cls: 'row' }, CONTACT.linkedin && h('a', { cls: 'button', href: CONTACT.linkedin, target: '_blank', rel: 'noopener' }, 'Contact me on LinkedIn'), CONTACT.email && h('a', { cls: 'button plain', href: `mailto:${CONTACT.email}` }, 'Email me'),
+    h('a', { cls: 'button plain', href: 'https://github.com/luisroberto111/kindcounter', target: '_blank', rel: 'noopener' }, 'See the code on GitHub')));
+
 function overview() {
   const done = state.runs.filter(complete);
   const last = state.runs.at(-1);
@@ -44,9 +53,13 @@ function overview() {
     ['reports', 'report', 'Reports', 'Late tickets, double charges, repeat problems and reply times, each with its SQL query.'],
     ['performance', 'data', 'AI performance', 'Pass rates, causes of failure and handoffs, each with its SQL query.']];
   show(
-    h('div', { cls: 'intro' }, h('h1', {}, 'A help desk with a tested AI support agent'),
-      h('p', {}, 'I\'m ', h('strong', {}, 'Roberto Collao'), ', and KindCounter is my portfolio project: a help desk platform. BillHazel, a made-up invoicing company, uses it to help its customers.'),
-      h('div', { cls: 'row' }, h('a', { cls: 'button', href: '#/chat' }, 'Ask the AI agent'), h('a', { cls: 'button plain', href: '#/inbox' }, 'Open the team inbox'))),
+    h('div', { cls: 'intro' }, h('div', { cls: 'pitch' }, h('h1', {}, 'A help desk with a tested AI support agent'),
+      h('p', {}, 'I\'m ', h('strong', {}, 'Roberto Collao'), ', and this is my portfolio project. A made-up invoicing company, BillHazel, uses KindCounter to answer its customers with AI and people.'),
+      h('div', { cls: 'row' }, h('a', { cls: 'button', href: '#/tour' }, icon('flag'), 'Start the 2-minute tour'), h('a', { cls: 'button plain', href: '#/about' }, 'About me'))),
+      h('a', { cls: 'peek', href: '#/inbox' }, h('img', { src: '/img/inbox.jpg', alt: 'The team inbox, with a customer\'s ticket, plan and payments. Opens the inbox.', width: 1440, height: 900 }))),
+    h('section', { cls: 'card', 'aria-label': 'What the tour shows' }, h('h2', {}, 'One customer problem, from start to finish'),
+      h('ol', { cls: 'steps' }, STEPS.map((x, i) => h('li', {}, h('strong', {}, x.name), h('span', { cls: 'small muted' }, ['It explains the rule and passes the case to a person.', 'The conversation, plan and payments are already there.', 'One click, and it is written in the ticket.', 'SQL finds who else was charged twice.'][i]))))),
+    aboutSection(),
     h('section', { cls: 'card', 'aria-label': 'Test results' }, h('h2', {}, 'Test questions the AI agent passed'),
       done.length ? h('div', { cls: 'runs' }, done.map((r) => h('div', { cls: 'run' }, h('span', {}, r.run_name), h('strong', {}, r.passed, h('small', {}, ` of ${r.answered}`)),
         h('div', { cls: 'cells', 'aria-hidden': 'true' }, Array.from({ length: r.answered }, (_, i) => h('i', { cls: i < r.passed ? '' : 'fail' })))))) : h('p', { cls: 'muted' }, progress),
@@ -158,8 +171,9 @@ async function performancePage(token) {
 
 async function render(keep) {
   clearTimeout(timer);
-  const token = ++view;
   const [page = '', id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (page === 'tour') return startTour(); // opens the first step, which draws the page
+  const token = ++view;
   const list = keep && document.querySelector('.tickets')?.scrollTop, y = scrollY;
   for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === `#/${page === 'request' ? 'help' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   try {
@@ -174,6 +188,8 @@ async function render(keep) {
     document.body.classList.toggle('hazel', hazel);
     document.body.dataset.page = page || 'overview';
     if (desk) await desk(ctx); else if (page === 'lab') await labPage(token); else if (page === 'performance' || page === 'data') await performancePage(token); else if (page === 'case-study') await storyPage(token); else overview();
+    drawTour(!keep);
+    if (page === 'about' && !keep) document.querySelector('#about').scrollIntoView();
     if (keep) { scrollTo(0, y); const l = document.querySelector('.tickets'); if (l) l.scrollTop = list; }
   } catch (e) { if (token === view) show(head('Something went wrong'), errorBox(e), h('div', {}, h('button', { onclick: () => render() }, 'Try again'))); }
   if (token === view) main.removeAttribute('aria-busy');

@@ -38,6 +38,8 @@ export const errorBox = (e) => h('p', { cls: 'error', role: 'alert' }, e.message
 
 // A small Markdown reader for our own articles: headings, lists, tables and bold.
 const inline = (s) => s.split(/(\*\*.+?\*\*)/).map((x) => x.startsWith('**') && x.length > 4 ? h('strong', {}, x.slice(2, -2)) : x);
+// Only our own pictures. The longer path also works when the file is read on GitHub.
+const IMAGE = /^!\[(.*?)\]\((?:\.\.\/app\/public)?(\/img\/[\w-]+\.jpg)\)$/;
 export function markdown(text) {
   const out = [], lines = text.split('\n');
   for (let i = 0; i < lines.length;) {
@@ -49,7 +51,8 @@ export function markdown(text) {
     else if (/^\|/.test(lines[i])) {
       const [top, , ...rest] = take(/^\|/).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
       out.push(table(top, rest));
-    } else out.push(h('p', {}, inline(take(/^(?!## |- |\d+\. |\|)\s*\S/).join(' '))));
+    } else if (IMAGE.test(lines[i])) { const [, alt, src] = lines[i++].match(IMAGE); out.push(h('img', { cls: 'shot', src, alt, loading: 'lazy' })); }
+    else out.push(h('p', {}, inline(take(/^(?!## |- |\d+\. |\||!\[)\s*\S/).join(' '))));
   }
   return out;
 }

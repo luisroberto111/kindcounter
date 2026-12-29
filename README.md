@@ -8,7 +8,7 @@ KindCounter is a fictional help desk platform, similar in idea to Zendesk or Int
 
 **[Try it live](https://kindcounter.onrender.com)**. The free server sleeps when nobody is using it, so the first visit can take about a minute.
 
-![KindCounter home page with the AI test results](docs/home.jpg)
+![KindCounter home page with the guided tour and the team inbox](docs/home.jpg)
 
 ## Results
 | Test run | Passed |
@@ -20,6 +20,7 @@ KindCounter is a fictional help desk platform, similar in idea to Zendesk or Int
 The [case study](docs/case-study.md) explains the two failures, the fixes and the limits of these tests.
 
 ## What you can try
+- **Start here:** the [two-minute tour](https://kindcounter.onrender.com/#/tour) follows one double charge from the customer's question to the refund and the SQL report.
 - **As a customer:** search the help center, ask the AI agent in English or Spanish, or send a request to a person.
 - **As the support team:** search 400 tickets, see each customer's plan and payments, refund a double charge, write private notes, escalate to another team, edit articles and see reports built with SQL. All customers, payments and tickets are invented.
 - **AI testing:** read every question, the expected answer, what the AI said and how it was marked.

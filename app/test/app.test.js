@@ -122,3 +122,11 @@ test('a run counts as reviewed only when every answer is marked', () => {
   assert.throws(() => reviewRun(db, 1, '2026-01-02'));
   db.close();
 });
+
+test('every picture the site uses exists', () => {
+  const root = new URL('../../', import.meta.url);
+  const text = ['app/public/index.html', 'app/public/app.js', 'docs/case-study.md'].map((f) => fs.readFileSync(new URL(f, root), 'utf8')).join('');
+  const used = new Set(text.match(/\/img\/[\w-]+\.jpg/g));
+  assert.equal(used.size, 4);
+  for (const f of used) assert.ok(fs.existsSync(new URL(`app/public${f}`, root)), f);
+});

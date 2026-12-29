@@ -36,8 +36,10 @@ export function helpPage({ state, id }) {
   show(shop(state), h('div', { cls: 'hero' }, h('h1', {}, 'How can we help?'), h('label', {}, 'Search the articles', h('input', { type: 'search', placeholder: 'For example: refund', oninput: (e) => draw(e.target.value) }))), status, list, ask);
 }
 
-const STARTERS = [['en', 'My client paid, but the invoice still says unpaid.'], ['es', 'Me cobraron dos veces este mes. ¿Me devuelven el dinero?'], ['en', 'I already checked spam and my password email still hasn\'t arrived.']];
+const STARTERS = [['en', 'I was charged twice this month. Can I get my money back?'], ['en', 'My client paid, but the invoice still says unpaid.'], ['es', '¿Qué plan necesito para enviar más de tres facturas al mes?'], ['en', 'I already checked spam and my password email still hasn\'t arrived.']];
 let chat = [], conversation, ticket;
+export { ticket as chatTicket };
+export const newChat = () => { chat = []; conversation = ticket = undefined; };
 export function chatPage({ state, live }) {
   const log = h('div', { cls: 'chat', role: 'log', 'aria-live': 'polite' }), foot = h('div', { cls: 'head foot' }), problem = h('div');
   const links = (slugs) => slugs.map((s) => state.articles.find((a) => a.slug === s)).filter(Boolean).map((a) => h('li', {}, h('a', { href: `#/help/${a.slug}` }, a.title)));
@@ -50,7 +52,7 @@ export function chatPage({ state, live }) {
         h('div', { cls: 'starters' }, STARTERS.map(([lang, q]) => h('button', { type: 'button', cls: 'plain', lang, onclick: () => { const box = foot.querySelector('#q'); box.value = q; box.form.requestSubmit(); } }, q)))]));
     drawFoot();
   };
-  const reset = () => { chat = []; conversation = ticket = undefined; draw(); };
+  const reset = () => { newChat(); draw(); };
   function drawFoot() {
     if (ticket) return foot.replaceChildren(h('div', { cls: 'notice' }, h('strong', {}, `Request #${ticket} was created. `), 'A person will continue from here, and can read this conversation.'),
       h('div', { cls: 'row' }, h('a', { cls: 'button', href: `#/request/${ticket}` }, 'See your request'), h('a', { cls: 'button plain', href: `#/inbox/${ticket}` }, 'See it as the support team'), h('button', { type: 'button', cls: 'plain', onclick: reset }, 'New conversation')));

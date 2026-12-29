@@ -2,6 +2,11 @@
 
 > Fictional company. Sample data. These are test results, not customer results.
 
+## In short
+- **Problem:** an AI agent can sound right and still handle a customer badly.
+- **Method:** 20 test questions, 2 failures found, one fix for each cause, then the same test again.
+- **Result:** 18 of 20 before the fixes, 20 of 20 after, and 5 of 5 on harder questions.
+
 ## The problem
 An AI agent can sound right and still handle a customer badly. I wanted to show how a support team can find those mistakes before customers do.
 
@@ -14,10 +19,19 @@ BillHazel is a fictional invoicing company. Its customers use KindCounter, a fic
 
 When the AI passes a case to a person, it creates the ticket with a summary, so the customer doesn't have to repeat anything.
 
+![The inbox: a customer charged twice, with the duplicate payment next to the conversation](../app/public/img/inbox.jpg)
+
+## Example: one complaint, four customers
+One customer writes that they were charged twice. The team sees the duplicate payment next to the ticket and refunds it. A SQL query then finds three more customers with the same problem. Two of them haven't written yet, so the team can fix it before they notice.
+
+![Reports: late tickets and the customers who were charged twice](../app/public/img/reports.jpg)
+
 ## How the agent was tested
 The 20 questions and their correct answers were written before the first run. They include clear, vague and angry messages, topics BillHazel doesn't offer, and cases that need a person.
 
 A test passes only if every expected fact is right, nothing is invented, and the case goes to a person only when it should.
+
+![The testing page: the question, the expected answer and what the AI replied](../app/public/img/testing.jpg)
 
 ## First run: 18 of 20
 | Test | What went wrong | Cause |

@@ -17,7 +17,7 @@ const limiter = createLimiter({ dailyUsd: Number(process.env.KC_DAILY_USD) || 1 
 const conversations = createConversations();
 
 const PUBLIC = path.join(import.meta.dirname, 'public');
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const db = openDb();
 const localDesk = PUBLIC_MODE ? null : desk.openStore();
 let active = null; // the run being sent right now
