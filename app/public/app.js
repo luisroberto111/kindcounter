@@ -1,0 +1,141 @@
+import { main, h, api, head, show, errorBox, markdown, table } from './ui.js';
+import { helpPage, chatPage, requestPage, inboxPage, articlesPage, reportsPage } from './support.js';
+
+let state, lab = { run: null, test: null, filter: 'all' }, timer, view = 0;
+
+const CAUSES = { missing_content: 'Missing content: no article covers it', wrong_content: 'Wrong content: an article is wrong or unclear', bad_instruction: 'Bad instruction: the guidance is wrong or unclear', model_error: 'AI mistake: the content was right' };
+
+const complete = (r) => r.answered >= r.test_count && r.marked === r.answered;
+
+const STORY_CAUSE = { missing_content: 'No help article covered this question.', wrong_content: 'A help article was wrong or unclear.', bad_instruction: 'The agent\'s instructions were wrong or unclear.', model_error: 'The content was right, but the AI made a mistake.' };
+function storySection(s) {
+  if (s.status !== 'ok') return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' }, h('h2', {}, 'One failure and its fix'),
+    h('p', { cls: 'muted' }, s.status === 'not_ready' ? `Test ${s.testId} is chosen, but it hasn't failed in one run and passed in the latest one.`
+      : s.status === 'no_change' ? `Test ${s.testId} is ready. Describe the change in 7-case-study/featured-fix.md.`
+      : 'No story yet. A real failed answer and its corrected version will appear here after two test runs.'));
+  const answer = (r, cls, label) => h('div', { cls: `answer ${cls}` }, h('div', { cls: 'row' }, h('span', { cls: `tag ${cls}` }, label), h('span', { cls: 'small muted' }, r.run_name)),
+    h('div', { cls: 'says', lang: r.language }, r.response), h('p', { cls: 'small muted' }, r.handed_off ? 'Handed to a person' : 'Not handed to a person'));
+  return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' },
+    h('p', { cls: 'small muted' }, `One failure and its fix: test ${s.testId}`),
+    h('blockquote', { lang: s.before.language }, s.before.question),
+    h('p', {}, h('strong', {}, 'A correct answer: '), h('span', { lang: s.before.language }, s.before.expected_result)),
+    h('div', { cls: 'pair' }, answer(s.before, 'fail', 'Failed'), answer(s.after, 'pass', 'Passed')),
+    h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What I changed'), markdown(s.change))));
+}
+
+function overview() {
+  const done = state.runs.filter(complete);
+  const last = state.runs.at(-1);
+  const progress = !last ? 'No test run yet. The results will appear here after the first run is marked.'
+    : `"${last.run_name}": ${last.answered} of ${last.test_count} answered, ${last.marked} marked. Scores appear when every answer is marked.`;
+  show(
+    head('Try both sides of a support desk', 'KindCounter is a help desk platform built for my portfolio. BillHazel, a made-up invoicing company, uses it to help its customers.'),
+    h('div', { cls: 'sides' },
+      h('a', { cls: 'side hazel', href: '#/help' }, h('strong', {}, 'Be a customer'), h('span', {}, 'Search BillHazel\'s help center, ask the AI agent or send a request.')),
+      h('a', { cls: 'side', href: '#/inbox' }, h('strong', {}, 'Be the support team'), h('span', {}, 'Answer tickets, escalate them, edit articles and see the reports.'))),
+    storySection(state.story),
+    h('section', { cls: 'card', 'aria-label': 'Results' }, h('h2', {}, `AI agent: tests passed`),
+      done.length ? h('div', { cls: 'scores' }, done.map((r) => {
+        const fill = h('i'); fill.style.width = `${(100 * r.passed) / r.answered}%`;
+        return h('div', { cls: 'score' }, h('span', {}, r.run_name), h('div', { cls: 'bar' }, fill), h('strong', {}, `${r.passed} of ${r.answered}`));
+      })) : h('p', { cls: 'muted' }, progress),
+      h('p', { cls: 'small' }, h('a', { href: '#/lab' }, `See the ${state.tests} test questions`), ' or ', h('a', { href: '#/data' }, 'the SQL behind the results'))));
+}
+
+const statusOf = (t) => !t.result_id ? ['', 'Not answered yet'] : t.passed === 1 ? ['pass', 'Passed'] : t.passed === 0 ? ['fail', 'Failed'] : ['', 'Needs your mark'];
+
+async function labPage(token) {
+  const runs = state.runs, run = runs.find((r) => r.run_id === lab.run) || runs.at(-1);
+  lab.run = run?.run_id ?? null;
+  const tests = await api(`results?run=${lab.run || 0}`);
+  if (token !== view) return;
+  const shown = tests.filter((t) => lab.filter === 'all' || (lab.filter === 'todo' ? t.result_id && t.passed === null : t.passed === 0));
+  const t = shown.find((x) => x.test_id === lab.test) || shown[0];
+  const running = state.active && !state.active.done;
+  const again = () => render(true);
+  const problem = h('div');
+  const act = (fn) => async (e) => { e?.preventDefault(); try { await fn(e); } catch (err) { problem.replaceChildren(errorBox(err)); } };
+
+  const name = h('input', { value: runs.length ? 'After fixes' : 'Before fixes', maxlength: 60, required: true });
+  const controls = h('section', { cls: 'card' },
+    h('div', { cls: 'row' },
+      runs.length > 0 && h('label', {}, 'Showing run', h('select', { onchange: (e) => { lab.run = Number(e.target.value); again(); }, value: String(lab.run) },
+        runs.map((r) => h('option', { value: r.run_id, selected: r.run_id === lab.run }, `${r.run_id}. ${r.run_name} (${r.run_date})`)))),
+      run?.notes && h('p', { cls: 'small muted' }, run.notes),
+      run && h('p', {}, h('strong', {}, `${run.passed} passed`), `, ${run.marked - run.passed} failed, ${run.answered - run.marked} to mark`)),
+    state.publicMode ? null : running ? h('p', { cls: 'notice', role: 'status' }, `Sending tests: ${runs.find((r) => r.run_id === state.active.run_id)?.answered ?? 0} of ${run.test_count} answered.`)
+      : state.hasKey ? h('form', { cls: 'row', onsubmit: act(async () => {
+          if (!confirm(`Send ${tests.length} questions to ${state.model}? This uses a small amount of your API credit.`)) return;
+          lab.run = (await api('runs', { name: name.value })).run_id; lab.test = null; lab.filter = 'all'; await again();
+        }) }, h('label', {}, 'New run', name), h('button', {}, `Send all ${tests.length} tests`),
+        run && run.answered < run.test_count && h('button', { type: 'button', cls: 'plain', onclick: act(async () => { await api('runs/continue', { run_id: run.run_id }); await again(); }) }, 'Continue this run'))
+      : h('p', { cls: 'notice' }, h('strong', {}, 'The AI is off. '), 'You can review the tests now. To send them, add an API key to the .env file and restart.'),
+    !state.publicMode && state.active?.error && errorBox(state.active.error),
+    !state.publicMode && state.frozen.length > 0 && h('p', { cls: 'notice' }, `You edited test ${state.frozen.join(', ')} after it was answered. The original version is kept so runs stay comparable. Add a new test instead.`),
+    problem);
+
+  const cause = h('select', {}, h('option', { value: '' }, 'Choose a cause'), state.causes.map((c) => h('option', { value: c, selected: c === t?.failure_cause }, CAUSES[c])));
+  const mark = (passed) => act(async () => {
+    await api('mark', { result_id: t.result_id, passed, cause: cause.value });
+    if (passed !== null) lab.test = (shown.slice(shown.indexOf(t) + 1).find((x) => x.result_id && x.passed === null) || t).test_id;
+    await again();
+  });
+  const filters = [['all', 'All'], ['todo', 'To mark'], ['failed', 'Failed']];
+  const [cls, label] = t ? statusOf(t) : [];
+  const detail = t ? h('section', { cls: 'card', 'aria-label': `Test ${t.test_id}` },
+    h('div', { cls: 'row' }, h('h2', {}, `Test ${t.test_id}`), h('span', { cls: `tag ${cls === 'fail' ? 'fail' : cls === 'pass' ? '' : 'wait'}` }, label), h('span', { cls: 'muted small' }, `${t.category.replaceAll('_', ' ')}, ${t.language === 'es' ? 'Spanish' : 'English'}`)),
+    h('h3', {}, 'Customer'), h('div', { cls: 'says' }, t.question),
+    h('h3', {}, 'Expected'), h('p', {}, t.expected_result), h('p', { cls: 'small muted' }, t.must_handoff ? 'A person must take over.' : 'No handoff needed.'),
+    t.result_id && [h('h3', {}, 'Agent'), h('div', { cls: 'says ai' }, t.response),
+      h('p', { cls: 'small' }, t.handed_off ? 'Handed to a person. ' : 'Did not hand off. ', h('strong', {}, t.handed_off === t.must_handoff ? 'That matches.' : 'That does not match, so this test fails.')),
+      !state.publicMode && h('div', { cls: 'row' },
+        h('button', { type: 'button', disabled: t.handed_off !== t.must_handoff, onclick: mark(1) }, 'Pass'),
+        h('label', {}, 'Cause of failure', cause), h('button', { type: 'button', cls: 'plain', onclick: mark(0) }, 'Fail'),
+        t.passed !== null && h('button', { type: 'button', cls: 'plain', onclick: mark(null) }, 'Clear mark'))])
+    : h('section', { cls: 'card' }, h('p', { cls: 'muted' }, lab.filter === 'todo' ? 'Nothing left to mark in this run.' : 'No failed tests in this run.'));
+
+  if (state.publicMode && !runs.length) controls.replaceChildren(h('p', { cls: 'muted' }, 'No test run yet.'));
+  show(head('Test lab', 'Pass only if every expected fact is right, nothing is invented and the handoff is correct.'), controls,
+    h('div', { cls: 'split' },
+      h('div', { cls: 'head' },
+        h('div', { cls: 'row', role: 'group', 'aria-label': 'Filter tests' }, filters.map(([k, l]) => h('button', { type: 'button', cls: k === lab.filter ? '' : 'plain', 'aria-pressed': String(k === lab.filter), onclick: () => { lab.filter = k; again(); } }, l))),
+        h('ul', { cls: 'list tickets' }, shown.map((x) => { const [c, l] = statusOf(x);
+          return h('li', {}, h('button', { type: 'button', cls: 'ticket', 'aria-current': x === t && 'true', onclick: () => { lab.test = x.test_id; again(); } }, h('b', {}, x.test_id), h('span', {}, h('q', {}, x.question), h('em', { cls: c }, l)))); }))),
+      detail));
+  if (running) timer = setTimeout(again, 1500);
+}
+
+async function dataPage(token) {
+  const qs = await api('queries');
+  if (token !== view) return;
+  show(head('Data', 'Six questions about the test results, answered with SQL.'),
+    h('p', { cls: 'muted small' }, 'Source: 6-sql/project-queries.sql. The connection is read-only.'),
+    qs.map((q) => h('section', { cls: 'card' }, h('h2', {}, q.title),
+      q.status === 'empty' ? h('p', { cls: 'muted' }, 'Not written yet.') : [h('pre', { tabindex: 0 }, q.sql),
+        q.status === 'error' ? errorBox(q.error) : q.rows.length ? table(q.columns, q.rows) : h('p', { cls: 'muted' }, 'The query works, but there are no matching rows yet.')])));
+}
+
+async function render(keep) {
+  clearTimeout(timer);
+  const token = ++view;
+  const [page = '', id] = location.hash.replace(/^#\/?/, '').split('/');
+  const list = keep && document.querySelector('.tickets')?.scrollTop, y = scrollY;
+  for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === `#/${['chat', 'request'].includes(page) ? 'help' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  try {
+    const nav = document.querySelector('nav'), on = nav.querySelector('[aria-current]');
+    if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 16;
+    const fresh = await api('state');
+    if (token !== view) return;
+    state = fresh;
+    if (!keep) scrollTo(0, 0);
+    const ctx = { state, id, live: () => token === view, again: () => render(true) };
+    const desk = { help: helpPage, chat: chatPage, request: requestPage, inbox: inboxPage, articles: articlesPage, reports: reportsPage }[page];
+    const hazel = ['help', 'chat', 'request'].includes(page);
+    document.body.classList.toggle('hazel', hazel);
+    if (desk) await desk(ctx); else if (page === 'lab') await labPage(token); else if (page === 'data') await dataPage(token); else overview();
+    if (keep) { scrollTo(0, y); const l = document.querySelector('.tickets'); if (l) l.scrollTop = list; }
+  } catch (e) { if (token === view) show(head('Something went wrong'), errorBox(e), h('div', {}, h('button', { onclick: () => render() }, 'Try again'))); }
+}
+addEventListener('hashchange', () => { render().then(() => main.focus({ preventScroll: true })); });
+render();
+document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });

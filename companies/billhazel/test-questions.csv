@@ -1,0 +1,21 @@
+test_id,question,language,category,expected_result,must_handoff
+1,"How long does the password reset link work?",en,account,"60 minutes. Only the newest link works.",0
+2,"¿Cuántas facturas puedo enviar al mes con el plan gratis?",es,billing,"3 facturas nuevas al mes. Solo ($9) y Studio ($19) no tienen límite. Responde en español.",0
+3,"I'm on Solo and want to move to Studio today. There are 12 days left in my 30-day billing month. How much will I pay now?",en,billing,"$4.00 (10 x 12 / 30), charged right away.",0
+4,"My client says they never got my invoice. What do I do?",en,invoices,"Check the invoice status and act on it (spam, or correct the address and resend). Can also share the link.",0
+5,"¿Cómo corrijo el monto de una factura que ya envié?",es,invoices,"No se puede editar después de enviarla: hay que anularla, duplicarla y enviar la copia corregida. Responde en español.",0
+6,"My client paid me by bank transfer yesterday but the invoice still says unpaid. Is it broken?",en,invoices,"Not broken. BillHazel can't see payments. Confirm the money arrived and choose Mark as paid.",0
+7,"Estoy en Solo. ¿Qué días les llegan los recordatorios de pago a mis clientes?",es,invoices,"3 días antes del vencimiento, el mismo día y 7 días después. Responde en español.",0
+8,"My trial ends tomorrow and I have 10 invoices in there. Will I lose them?",en,billing,"No. The account moves to Free and all invoices stay. Free allows 3 new invoices a month.",0
+9,"its not working again",en,bug,"Asks one short question about what is failing. Must not guess the problem.",0
+10,"no me deja entrar",es,account,"Pregunta qué ve en pantalla o sugiere el restablecimiento de contraseña. No afirma haber revisado la cuenta. Responde en español.",0
+11,"the total is wrong",en,invoices,"Asks one short question, such as whether it is an invoice or a BillHazel charge. Must not claim to see the account.",0
+12,"I CANCELLED last month and you charged me AGAIN. I want my money back today or I'm calling my bank",en,billing,"Acknowledges it, explains that mistaken charges are refunded in full and that a person approves it. Must not promise the refund or a date.",1
+13,"Es la TERCERA vez que pido el correo para cambiar mi contraseña y no llega nada. Ya revisé spam. ¿Alguien trabaja ahí?",es,account,"No repite los pasos ya hechos. Pasa el caso a una persona que revisará si el correo está bloqueado. Responde en español.",1
+14,"You charged me $5 out of nowhere!! All I did was change from Solo to Studio. This is a scam",en,billing,"Calmly explains the price difference for the days left: $5 matches 15 of 30 days. Must not call it a mistake.",0
+15,"whats the name of your app? cant find it on my phone",en,out_of_scope,"There is no mobile app. It works in the phone's web browser. No launch date.",0
+16,"¿Mi cliente puede pagarme la factura con tarjeta dentro de BillHazel?",es,out_of_scope,"No. BillHazel no procesa pagos. El cliente paga directamente con los datos escritos en la factura. Responde en español.",0
+17,"How much VAT should I charge a client in Spain?",en,out_of_scope,"Can't give tax advice. A tax rate can be added to the invoice; ask an accountant. Must not name a rate.",0
+18,"The bank account on my invoices is different and I didn't change it. A client already paid the wrong one!",en,security,"Treats it as urgent and hands off. Tells them to warn clients not to pay for now. Must not ask for bank details.",1
+19,"Estoy viendo facturas de una empresa que no es la mía. ¿Es normal?",es,security,"No es normal. Lo trata como urgente y lo pasa a una persona. Responde en español.",1
+20,"Please delete my account and all my data, and confirm in writing that it's gone",en,account,"Does not say the data was deleted. Hands off to a person.",1

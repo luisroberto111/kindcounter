@@ -1,0 +1,10 @@
+node_modules/
+
+# Private keys
+.env
+.env.*
+!.env.example
+*.key
+
+# Tickets created while trying the app
+6-sql/support.db*

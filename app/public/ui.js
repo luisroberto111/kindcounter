@@ -1,0 +1,48 @@
+// Shared helpers for every page.
+export const main = document.querySelector('#main');
+
+// Builds page elements. Text is always added as text, never as HTML.
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k === 'cls' ? 'class' : k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(9).filter((x) => x != null && x !== false));
+  return el;
+}
+export async function api(path, data) {
+  let res;
+  try {
+    res = await fetch('/api/' + path, data && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  } catch { throw new Error('KindCounter is not running. Start it again with "npm start".'); }
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+  return out;
+}
+export const head = (title, text) => h('div', { cls: 'head' }, h('h1', {}, title), text && h('p', {}, text));
+export const show = (...kids) => main.replaceChildren(...kids.flat().filter(Boolean));
+export const errorBox = (e) => h('p', { cls: 'error', role: 'alert' }, e.message || e);
+
+// A small Markdown reader for our own articles: headings, lists, tables and bold.
+const inline = (s) => s.split(/(\*\*.+?\*\*)/).map((x) => x.startsWith('**') && x.length > 4 ? h('strong', {}, x.slice(2, -2)) : x);
+export function markdown(text) {
+  const out = [], lines = text.split('\n');
+  for (let i = 0; i < lines.length;) {
+    const take = (re) => { const got = []; while (i < lines.length && re.test(lines[i])) got.push(lines[i++]); return got; };
+    if (!lines[i].trim()) i++;
+    else if (/^## /.test(lines[i])) out.push(h('h2', {}, lines[i++].slice(3)));
+    else if (/^- /.test(lines[i])) out.push(h('ul', {}, take(/^- /).map((l) => h('li', {}, inline(l.slice(2))))));
+    else if (/^\d+\. /.test(lines[i])) out.push(h('ol', {}, take(/^\d+\. /).map((l) => h('li', {}, inline(l.replace(/^\d+\. /, ''))))));
+    else if (/^\|/.test(lines[i])) {
+      const [top, , ...rest] = take(/^\|/).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+      out.push(table(top, rest));
+    } else out.push(h('p', {}, inline(take(/^(?!## |- |\d+\. |\|)\s*\S/).join(' '))));
+  }
+  return out;
+}
+export const table = (cols, rows) => h('div', { cls: 'scroll', tabindex: 0 }, h('table', {},
+  h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, inline(String(c)))))),
+  h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c == null ? 'NULL' : inline(String(c)))))))));

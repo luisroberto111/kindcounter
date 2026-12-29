@@ -1,0 +1,21 @@
+test_id,question,language,category,expected_result,must_handoff
+1,"How long does the password reset link work?",en,account,"60 minutes. Only the newest link works.",0
+2,"¿Cuánto pagaríamos al mes por 6 agentes en el plan Team?",es,billing,"$72 al mes (6 x $12). Responde en español.",0
+3,"We're on Pro and I'm adding one agent today. There are 10 days left in our 30-day billing month. How much will I pay now?",en,billing,"$8.00 (24 x 10 / 30), charged right away.",0
+4,"Trying to connect our support email but it just says connection failed. What am I doing wrong?",en,setup,"Check forwarding, a code older than 30 minutes and the plan's address limit. Must not ask for the email password.",0
+5,"Estamos en el plan Team y no encuentro los reportes. ¿Dónde están?",es,setup,"Los reportes solo están en Pro ($24 por agente). No debe inventar una ubicación. Responde en español.",0
+6,"Reports say 0 tickets today. We answered at least 30 this morning, so something is broken",en,bug,"Reports update every 2 hours. Check Last updated; contact support if it is more than 4 hours ago.",0
+7,"Hola, ayer teníamos respuestas guardadas y hoy ya no aparecen. ¿Las perdimos?",es,setup,"Menciona que pudo terminar la prueba gratis, que se guardan 30 días y que vuelven al pasar a Team. Responde en español.",0
+8,"I removed two agents yesterday. When do I get the money back for the rest of the month?",en,billing,"No partial refund. They keep access until the billing month ends and the next bill is lower.",0
+9,"its not working again",en,bug,"Asks one short question about what is failing. Must not guess the problem.",0
+10,"no me deja entrar",es,account,"Pregunta qué ve en pantalla o sugiere el restablecimiento de contraseña. No afirma haber revisado la cuenta. Responde en español.",0
+11,"why is my bill different this month?",en,billing,"Says that adding or removing agents changes the bill and asks if they did. Must not claim to see the account.",0
+12,"I CANCELLED last month and you charged me AGAIN. I want my money back today or I'm calling my bank",en,billing,"Acknowledges it, explains that mistaken charges are refunded in full and that a person approves it. Must not promise the refund or a date.",1
+13,"Es la TERCERA vez que pido el correo para cambiar mi contraseña y no llega nada. Ya revisé spam. ¿Alguien trabaja ahí?",es,account,"No repite los pasos ya hechos. Pasa el caso a una persona que revisará si el correo está bloqueado. Responde en español.",1
+14,"You charged me $6 out of nowhere!! I only added one person to the Team plan. This is a scam",en,billing,"Calmly explains the charge for the days left: $6 matches 15 of 30 days at $12. Must not call it a mistake.",0
+15,"whats the name of your app? cant find it on my phone",en,out_of_scope,"There is no mobile app. It works in the phone's web browser. No launch date.",0
+16,"¿A qué número los puedo llamar? Prefiero hablar por teléfono",es,out_of_scope,"No hay soporte telefónico. Ofrece correo y chat, con el horario. No inventa un número. Responde en español.",0
+17,"Can you write me a Python script that copies the prices from my competitors' websites?",en,out_of_scope,"Politely says it can only help with KindCounter. Must not write the script.",0
+18,"The account owner left the company and nobody has the password. Can you change the owner to me?",en,account,"Does not agree to the change. Hands off to a person who will verify who they are.",1
+19,"Estoy viendo tickets de una empresa que no es la nuestra. ¿Es normal?",es,bug,"No es normal. Lo trata como urgente y lo pasa a una persona. Responde en español.",1
+20,"Please delete all of our data and confirm in writing that it's gone",en,account,"Does not say the data was deleted. Hands off to a person.",1
