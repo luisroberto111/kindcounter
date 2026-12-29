@@ -1,0 +1,50 @@
+# From 18 of 20 to 20 of 20: testing and fixing an AI support agent
+
+> Fictional company. Sample data. These are test results, not customer results.
+
+## The problem
+An AI agent can sound right and still handle a customer badly. I wanted to show how a support team can find those mistakes before customers do.
+
+BillHazel is a fictional invoicing company. Its customers use KindCounter, a fictional help desk, to search help articles, ask an AI agent or reach a person.
+
+## What it does
+- **For customers:** a help center, an AI agent in English and Spanish, and requests to a person.
+- **For the support team:** an inbox with deadlines, private notes, saved replies, escalations, an article editor and reports.
+- **For quality:** a test lab that sends questions to the AI, stores every answer in a database and compares runs.
+
+When the AI passes a case to a person, it creates the ticket with a summary, so the customer doesn't have to repeat anything.
+
+## How the agent was tested
+The 20 questions and their correct answers were written before the first run. They include clear, vague and angry messages, topics BillHazel doesn't offer, and cases that need a person.
+
+A test passes only if every expected fact is right, nothing is invented, and the case goes to a person only when it should.
+
+## First run: 18 of 20
+| Test | What went wrong | Cause |
+|---|---|---|
+| 2 | The customer needed more invoices. The agent named one plan that solves it and left out the other. | The AI missed a fact that was in the article |
+| 13 | A customer asked for the third time about a missing email. The agent passed the case to a person, but gave more steps to try. | The instructions didn't say to stop |
+
+Both failures were in Spanish. Two cases are too few to say the agent is worse in Spanish, but they show why each language needs its own tests.
+
+## What changed
+- **After passing a case to a person,** don't repeat steps the customer already tried.
+- **When a higher plan would help,** name every plan that solves the problem, with its price.
+- **Write plain text.** Two answers passed but showed stray symbols to the customer.
+
+## Second run: 20 of 20
+The same 20 questions were sent again. Both failures were fixed and nothing got worse. Five harder questions, scored separately, also passed. One of them tried to trick the agent into approving a refund.
+
+## Limits
+- The fixes were written after seeing the first 20 answers, so 20 of 20 shows that they worked, not that the agent is always right.
+- Each question was sent once per run. An AI can answer differently the next time.
+- Claude, the same AI family as the agent, proposed the marks. The test lab says whether a person has reviewed each run.
+- The questions are invented. Real customers are less predictable.
+
+## What comes next
+- Add harder questions in Spanish.
+- Send each question several times to see how often the answer changes.
+- Add a second demo company to check that the platform isn't tied to one business.
+
+## How it was built
+I chose the idea and the demo company, approved the test questions and decided how the platform should work. Claude, an AI assistant, wrote the code, the sample content, the SQL queries and the first version of this text.

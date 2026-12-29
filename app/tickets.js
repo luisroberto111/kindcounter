@@ -56,7 +56,7 @@ const dueFor = (created, priority) => iso(addWorkingHours(created, REPLY_HOURS[p
 const check = (ok, message) => { if (!ok) throw new RangeError(message); };
 const text = (s, max, what) => { check(typeof s === 'string' && s.trim(), `Write ${what} first.`); check(s.length <= max, `Keep it under ${max} characters.`); return s.trim(); };
 
-export function openStore(file = process.env.KC_SUPPORT_DB || path.join(ROOT, '6-sql', 'support.db')) {
+export function openStore(file = process.env.KC_SUPPORT_DB || path.join(ROOT, 'sql', 'support.db')) {
   const db = new DatabaseSync(file);
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'tickets'").get()) { db.exec(SCHEMA); seed(db); }
   return db;
@@ -158,7 +158,7 @@ function seed(db, now = Date.now()) {
     [26, 'Noah Becker', 'account', 'Our owner left the company', 'The account owner no longer works here. I need to become the owner to change our plan.', [[50, 'reply', 'I can help with that. First we need to confirm who you are. Can you write to us from the company email address on the account?']], 'waiting'],
     [30, 'Amara Okafor', 'bug', 'Reminders went out for a paid invoice', 'My client got a reminder yesterday, but I marked the invoice as paid last week.', [[90, 'note', 'Reproduced on a test account: the reminder was already queued when the invoice was marked as paid.'], [95, 'reply', 'You are right, and I am sorry about that. I could reproduce it and passed it to our technical team. I will write here when it is fixed.']], 'waiting'],
     [50, 'Jonas Weber', 'billing', 'Refund for last month', 'I forgot to cancel and did not use BillHazel last month. Can I get the money back?', [[120, 'reply', 'I checked your account. Because this is not your first paid month, our rule does not allow a refund. I cancelled the next payment as you asked, and you keep Solo until your billing month ends.'], [180, 'customer', 'Not what I hoped for, but thanks for the clear answer.']], 'solved'],
-    [54, 'Camila Suárez', 'account', 'No me llega el correo de contraseña', 'Pedí el correo tres veces y ya revisé spam.', [[40, 'reply', 'Ya hiciste los pasos correctos. Tu proveedor estaba bloqueando nuestro correo. Lo desbloqueamos, ¿puedes pedirlo una vez más?'], [65, 'customer', '¡Ahora sí llegó! Gracias.']], 'solved'],
+    [54, 'Camila Suárez', 'bug', 'No me llega el correo de contraseña', 'Pedí el correo tres veces y ya revisé spam.', [[40, 'reply', 'Ya hiciste los pasos correctos. Tu proveedor estaba bloqueando nuestro correo. Lo desbloqueamos, ¿puedes pedirlo una vez más?'], [65, 'customer', '¡Ahora sí llegó! Gracias.']], 'solved'],
     [74, 'Ravi Menon', 'question', 'Can I change the reminder days?', 'I want reminders 5 days before the due date and not 3.', [[200, 'reply', 'The days are fixed for now: 3 days before, the due date and 7 days after. You can change the message. I have shared your request with the product team.']], 'solved'],
     [98, 'Elena Petrova', 'billing', 'Charged after cancelling', 'I cancelled on the 2nd and was charged on the 5th.', [[75, 'reply', 'I checked and the charge was our mistake. A teammate approved a full refund of $19 today.'], [130, 'customer', 'Thank you for the quick help.']], 'solved'],
   ];

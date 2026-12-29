@@ -23,7 +23,10 @@ export async function api(path, data) {
   return out;
 }
 export const head = (title, text) => h('div', { cls: 'head' }, h('h1', {}, title), text && h('p', {}, text));
-export const show = (...kids) => main.replaceChildren(...kids.flat().filter(Boolean));
+export const show = (...kids) => {
+  main.replaceChildren(...kids.flat().filter(Boolean));
+  document.title = location.hash.length > 2 ? `${main.querySelector('h1')?.textContent} | KindCounter` : 'KindCounter';
+};
 export const errorBox = (e) => h('p', { cls: 'error', role: 'alert' }, e.message || e);
 
 // A small Markdown reader for our own articles: headings, lists, tables and bold.

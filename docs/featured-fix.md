@@ -2,8 +2,7 @@
 
 > Fictional company. Sample data.
 
-Choose a test that failed in one run and passed in a later one.
-The question and both answers come from the database, so you only write the parts below.
+Shown on the home page. The question and both answers come from the database.
 
 ## Test number
 13

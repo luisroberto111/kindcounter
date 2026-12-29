@@ -4,12 +4,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { ROOT, loadTests } from './content.js';
 
 export const CAUSES = ['missing_content', 'wrong_content', 'bad_instruction', 'model_error'];
-export const DB_PATH = process.env.KC_DB || path.join(ROOT, '6-sql', 'project.db');
+export const SETS = ['standard', 'hard'];
+export const DB_PATH = process.env.KC_DB || path.join(ROOT, 'sql', 'project.db');
 
 export function openDb(file = DB_PATH) {
   const isNew = !fs.existsSync(file);
   const db = new DatabaseSync(file);
-  if (isNew) db.exec(fs.readFileSync(path.join(ROOT, '6-sql', 'schema.sql'), 'utf8'));
+  if (isNew) db.exec(fs.readFileSync(path.join(ROOT, 'sql', 'schema.sql'), 'utf8'));
+  // Databases made before the hard questions existed get the new column. Their tests and runs are all standard.
+  for (const t of ['tests', 'runs'])
+    if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'test_set'))
+      db.exec(`ALTER TABLE ${t} ADD COLUMN test_set TEXT NOT NULL DEFAULT 'standard' CHECK (test_set IN ('standard','hard'))`);
   return db;
 }
 
@@ -17,7 +22,7 @@ export function openDb(file = DB_PATH) {
 // changing the question or the expected answer afterwards would make runs impossible to compare.
 export function syncTests(db, tests = loadTests()) {
   const frozen = [];
-  const cols = ['question', 'language', 'category', 'expected_result', 'must_handoff'];
+  const cols = ['question', 'language', 'category', 'expected_result', 'must_handoff', 'test_set'];
   db.exec('BEGIN');
   try {
     const ids = new Set();
@@ -27,10 +32,10 @@ export function syncTests(db, tests = loadTests()) {
       ids.add(id);
       const old = db.prepare('SELECT * FROM tests WHERE test_id = ?').get(id);
       const used = db.prepare('SELECT 1 FROM results WHERE test_id = ?').get(id);
-      if (!old) db.prepare('INSERT INTO tests VALUES (?,?,?,?,?,?)').run(id, ...cols.map((c) => v[c]));
+      if (!old) db.prepare('INSERT INTO tests (test_id, question, language, category, expected_result, must_handoff, test_set) VALUES (?,?,?,?,?,?,?)').run(id, ...cols.map((c) => v[c]));
       else if (cols.some((c) => old[c] !== v[c])) {
         if (used) frozen.push(id);
-        else db.prepare('UPDATE tests SET question=?, language=?, category=?, expected_result=?, must_handoff=? WHERE test_id=?').run(...cols.map((c) => v[c]), id);
+        else db.prepare('UPDATE tests SET question=?, language=?, category=?, expected_result=?, must_handoff=?, test_set=? WHERE test_id=?').run(...cols.map((c) => v[c]), id);
       }
     }
     for (const { test_id } of db.prepare('SELECT test_id FROM tests WHERE test_id NOT IN (SELECT test_id FROM results)').all())
@@ -47,7 +52,8 @@ export const listRuns = (db) => db.prepare(`
 
 export const listResults = (db, runId) => db.prepare(`
   SELECT t.*, x.result_id, x.response, x.handed_off, x.passed, x.failure_cause
-  FROM tests t LEFT JOIN results x ON x.test_id = t.test_id AND x.run_id = ?
+  FROM tests t LEFT JOIN results x ON x.test_id = t.test_id AND x.run_id = ?1
+  WHERE t.test_set = COALESCE((SELECT test_set FROM runs WHERE run_id = ?1), 'standard')
   ORDER BY t.test_id`).all(runId);
 
 // The home page story. It exists only if the test failed in one run and its latest marked answer passed.
@@ -68,6 +74,14 @@ export function markResult(db, id, passed, cause) {
   if (passed === 0 && !CAUSES.includes(cause)) throw new Error('Choose why it failed.');
   const r = db.prepare('UPDATE results SET passed = ?, failure_cause = ? WHERE result_id = ?').run(passed, passed === 0 ? cause : null, id);
   if (!r.changes) throw new Error('That result does not exist.');
+}
+
+const UNREVIEWED = 'Not yet reviewed by a person.';
+// Records that a person checked every mark in a run.
+export function reviewRun(db, id, date) {
+  const r = listRuns(db).find((x) => x.run_id === id);
+  if (!r?.notes?.includes(UNREVIEWED) || r.marked < r.test_count) throw new Error('Mark every answer first.');
+  db.prepare('UPDATE runs SET notes = ? WHERE run_id = ?').run(r.notes.replace(UNREVIEWED, `Reviewed by a person on ${date}.`), id);
 }
 
 // Runs the queries written in project-queries.sql. The connection is read-only, so a query can't change results.

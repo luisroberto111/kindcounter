@@ -1,8 +1,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadArticles, putArticle, writeArticle, loadFeatured, loadQueries, contentVersion } from './content.js';
-import { openDb, syncTests, listRuns, listResults, getStory, markResult, runQueries, CAUSES } from './db.js';
+import { loadArticles, putArticle, writeArticle, loadFeatured, loadQueries, loadCaseStudy, contentVersion } from './content.js';
+import { openDb, syncTests, listRuns, listResults, getStory, markResult, reviewRun, runQueries, CAUSES, SETS } from './db.js';
 import { askAgent, explainError, failedCost, hasKey, searchArticles, MODEL } from './agent.js';
 import * as desk from './tickets.js';
 import { createLimiter, createConversations, PUBLIC_MAX_TOKENS, RESERVE } from './limits.js';
@@ -10,7 +10,7 @@ import { createLimiter, createConversations, PUBLIC_MAX_TOKENS, RESERVE } from '
 const PORT = Number(process.env.PORT) || 4173;
 // Public mode is what visitors see: live chat with limits, and no way to run or mark tests.
 // On the internet, set KC_PUBLIC_HOST to the site's address. "npm run visitor" previews it on this computer.
-const PUBLIC_HOST = process.env.KC_PUBLIC_HOST;
+const PUBLIC_HOST = process.env.KC_PUBLIC_HOST || process.env.RENDER_EXTERNAL_HOSTNAME; // Render sets the second one by itself
 const PUBLIC_MODE = Boolean(PUBLIC_HOST) || process.argv.includes('--public');
 const MAX_CHARS = PUBLIC_MODE ? 500 : 2000;
 const limiter = createLimiter({ dailyUsd: Number(process.env.KC_DAILY_USD) || 1 });
@@ -28,7 +28,10 @@ const need = (ok, message) => { if (!ok) throw new BadRequest(message); };
 async function body(req) {
   let raw = '';
   for await (const chunk of req) { raw += chunk; need(raw.length < 50_000, 'That message is too long.'); }
-  try { return JSON.parse(raw || '{}'); } catch { throw new BadRequest('The request was not valid JSON.'); }
+  let data;
+  try { data = JSON.parse(raw || '{}'); } catch { throw new BadRequest('The request was not valid JSON.'); }
+  need(data && typeof data === 'object', 'The request was not valid JSON.');
+  return data;
 }
 
 // Visitors each get a private copy of the tickets and articles, kept in memory for two hours.
@@ -125,9 +128,11 @@ const routes = {
   'GET /api/state': (_, __, s) => {
     const frozen = syncTests(db);
     return { hasKey: hasKey(), publicMode: PUBLIC_MODE, maxChars: MAX_CHARS, model: MODEL, version: contentVersion(), articles: published(s), desk: DESK, runs: listRuns(db), active, causes: CAUSES, story: getStory(db, loadFeatured()), frozen,
-      tests: db.prepare('SELECT COUNT(*) AS n FROM tests').get().n };
+      tests: db.prepare('SELECT COUNT(*) AS n FROM tests').get().n,
+      sets: Object.fromEntries(db.prepare('SELECT test_set, COUNT(*) AS n FROM tests GROUP BY test_set ORDER BY test_set DESC').all().map((x) => [x.test_set, x.n])) };
   },
   'GET /api/results': (_, url) => listResults(db, Number(url.searchParams.get('run')) || 0),
+  'GET /api/case-study': () => loadCaseStudy(),
   'GET /api/queries': () => runQueries(loadQueries()),
   'POST /api/chat': chat,
   'GET /api/tickets': (_, __, s) => desk.listTickets(s.db),
@@ -150,12 +155,13 @@ const routes = {
   'POST /api/tickets/reset': (_, __, s) => { desk.resetStore(s.db); return { ok: true }; },
   'POST /api/articles': async (req, _, s) => { const a = s.save(await body(req)); return { slug: a.slug }; },
   'POST /api/runs': async (req) => {
-    const { name } = await body(req);
+    const { name, set = 'standard' } = await body(req);
     needIdle(); needKey();
     need(typeof name === 'string' && name.trim() && name.length <= 60, 'Give the run a short name, such as "Before fixes".');
+    need(SETS.includes(set), 'Choose which questions to send.');
     syncTests(db);
     const today = new Date().toLocaleDateString('sv');
-    const r = db.prepare('INSERT INTO runs (run_name, run_date, model, content_version, test_count) SELECT ?,?,?,?, COUNT(*) FROM tests').run(name.trim(), today, MODEL, contentVersion());
+    const r = db.prepare('INSERT INTO runs (run_name, run_date, model, content_version, test_set, test_count) SELECT ?,?,?,?,?, COUNT(*) FROM tests WHERE test_set = ?').run(name.trim(), today, MODEL, contentVersion(), set, set);
     return start({ run_id: Number(r.lastInsertRowid) });
   },
   'POST /api/runs/continue': async (req) => {
@@ -166,6 +172,11 @@ const routes = {
     need(run.content_version === contentVersion() && run.model === MODEL, 'The articles, guidance or model changed since this run started. Start a new run instead.');
     return start(run);
   },
+  'POST /api/runs/reviewed': async (req) => {
+    const { run_id } = await body(req);
+    try { reviewRun(db, Number(run_id), new Date().toLocaleDateString('sv')); } catch (e) { throw new BadRequest(e.message); }
+    return { ok: true };
+  },
   'POST /api/mark': async (req) => {
     const { result_id, passed, cause } = await body(req);
     try { markResult(db, Number(result_id), passed, cause); } catch (e) { throw new BadRequest(e.message); }
@@ -174,7 +185,7 @@ const routes = {
 };
 
 // Visitors can use the support desk, but never run or mark tests.
-if (PUBLIC_MODE) for (const r of ['POST /api/runs', 'POST /api/runs/continue', 'POST /api/mark']) delete routes[r];
+if (PUBLIC_MODE) for (const r of ['POST /api/runs', 'POST /api/runs/continue', 'POST /api/runs/reviewed', 'POST /api/mark']) delete routes[r];
 
 const server = http.createServer(async (req, res) => {
   const send = (code, type, data) => {

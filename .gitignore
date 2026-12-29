@@ -7,4 +7,7 @@ node_modules/
 *.key
 
 # Tickets created while trying the app
-6-sql/support.db*
+sql/support.db*
+
+# Personal notes and practice, never uploaded
+private/

@@ -2,10 +2,10 @@
   "name": "kindcounter",
   "version": "0.1.0",
   "private": true,
-  "description": "Fictional company. An AI support agent that is tested, fixed and measured.",
+  "description": "Fictional help desk platform with an AI support agent that is tested, fixed and measured.",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning app/server.js",

@@ -1,0 +1,14 @@
+# Settings for hosting KindCounter on Render. The key is entered in Render, never here.
+services:
+  - type: web
+    name: kindcounter
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node --disable-warning=ExperimentalWarning app/server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: KC_DAILY_USD
+        value: "1"

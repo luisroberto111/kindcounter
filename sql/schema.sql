@@ -7,17 +7,19 @@ CREATE TABLE tests (              -- one row per test question
   language        TEXT NOT NULL CHECK (language IN ('en','es')),
   category        TEXT NOT NULL,
   expected_result TEXT NOT NULL,
-  must_handoff    INTEGER NOT NULL CHECK (must_handoff IN (0,1))
+  must_handoff    INTEGER NOT NULL CHECK (must_handoff IN (0,1)),
+  test_set        TEXT NOT NULL DEFAULT 'standard' CHECK (test_set IN ('standard','hard'))
 );
 
-CREATE TABLE runs (               -- one row each time the full set is sent
+CREATE TABLE runs (               -- one row each time a set of tests is sent
   run_id          INTEGER PRIMARY KEY,
   run_name        TEXT NOT NULL,  -- for example: before fixes
   run_date        TEXT NOT NULL,  -- YYYY-MM-DD
   model           TEXT NOT NULL,
   content_version TEXT NOT NULL,  -- changes when the articles or guidance change
   test_count      INTEGER NOT NULL, -- how many tests this run includes
-  notes           TEXT
+  notes           TEXT,
+  test_set        TEXT NOT NULL DEFAULT 'standard' CHECK (test_set IN ('standard','hard'))
 );
 
 CREATE TABLE results (            -- one row per question per run

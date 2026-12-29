@@ -101,7 +101,7 @@ export async function requestPage({ state, id, again, live }) {
 let filter = 'open', draft = {};
 const dueTag = (t) => {
   if (t.status === 'solved') return h('span', { cls: 'tag' }, 'Solved');
-  if (t.first_reply_at) return h('span', { cls: 'tag' }, t.status === 'waiting' ? 'Waiting for customer' : 'Customer replied');
+  if (t.first_reply_at) return h('span', { cls: 'tag' }, t.status === 'waiting' ? 'Waiting for customer' : 'Needs a reply');
   const late = Date.parse(t.reply_due) < Date.now();
   return h('span', { cls: `tag ${late ? 'fail' : 'wait'}` }, late ? `Late since ${when(t.reply_due)}` : `Reply by ${when(t.reply_due)}`);
 };
@@ -116,7 +116,7 @@ export async function inboxPage({ state, id, again, live }) {
   if (!live()) return;
   const problem = h('div');
   show(h('div', { cls: 'row spread' }, head('Inbox', 'BillHazel\'s tickets, with the most urgent deadline first.'),
-    h('button', { type: 'button', cls: 'plain', onclick: guard(problem, async () => { if (confirm('Delete your changes and bring back the 10 sample tickets?')) { await api('tickets/reset', {}); draft = {}; location.hash === '#/inbox' ? await again() : location.hash = '#/inbox'; } }) }, 'Reset sample tickets')), problem,
+    h('button', { type: 'button', cls: 'plain', onclick: guard(problem, async () => { if (confirm('Delete your changes and bring back the 10 sample tickets?')) { await api('tickets/reset', {}); draft = {}; location.hash === '#/inbox' ? await again() : location.hash = '#/inbox'; } }) }, 'Reset sample tickets')), id && !chosen && h('p', { cls: 'notice', role: 'status' }, `Ticket ${id} does not exist. It may have been removed when the sample tickets were reset.`), problem,
     h('div', { cls: `split inbox ${chosen ? 'chosen' : ''}` },
       h('div', { cls: 'head listing' },
         h('div', { cls: 'row tabs', role: 'group', 'aria-label': 'Filter tickets' }, Object.entries(views).map(([k, [label, f]]) => h('button', { type: 'button', cls: k === filter ? '' : 'plain', 'aria-pressed': String(k === filter), onclick: () => { filter = k; location.hash === '#/inbox' ? again() : location.hash = '#/inbox'; } }, `${label} ${all.filter(f).length}`))),

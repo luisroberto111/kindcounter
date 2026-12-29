@@ -90,11 +90,16 @@ export function parseFeatured(text) {
   const part = (name) => (noComments(text).split(new RegExp(`^## ${name}[ \\t]*$`, 'm'))[1] || '').split(/^## /m)[0].trim();
   return { testId: Number(part('Test number').match(/\d+/)?.[0]) || null, change: part('What I changed'), english: part('In English') };
 }
-export const loadFeatured = () => parseFeatured(read('7-case-study', 'featured-fix.md'));
+export const loadFeatured = () => parseFeatured(read('docs', 'featured-fix.md'));
+
+export function loadCaseStudy() {
+  const text = read('docs', 'case-study.md');
+  return { title: text.match(/^# (.+)$/m)[1], body: text.replace(/^# .+$/m, '').replace(/^> .+$/m, '').trim() };
+}
 
 // Splits project-queries.sql into numbered blocks: "-- 1. Title" followed by the query.
 export function loadQueries() {
-  return read('6-sql', 'project-queries.sql').split(/^(?=-- \d+\. )/m).slice(1).map((block) => {
+  return read('sql', 'project-queries.sql').split(/^(?=-- \d+\. )/m).slice(1).map((block) => {
     const [first, ...rest] = block.split('\n');
     return { title: first.replace(/^-- /, '').trim(), sql: rest.join('\n').trim() };
   });
