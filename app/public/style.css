@@ -189,7 +189,7 @@ pre { margin: 0; padding: 14px 16px; background: #14302b; color: #e3f0ec; border
 .back { display: none; }
 
 /* Reports */
-.facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; }
 .fact dt { font-weight: 600; font-size: .9rem; }
 .fact { gap: 4px; padding: 16px 18px; }
 .fact dd { margin: 0; display: grid; gap: 2px; }
