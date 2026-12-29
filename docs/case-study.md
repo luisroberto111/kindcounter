@@ -10,7 +10,7 @@ BillHazel is a fictional invoicing company. Its customers use KindCounter, a fic
 ## What it does
 - **For customers:** a help center, an AI agent in English and Spanish, and requests to a person.
 - **For the support team:** an inbox with deadlines, private notes, saved replies, escalations, an article editor and reports.
-- **For quality:** a test lab that sends questions to the AI, stores every answer in a database and compares runs.
+- **For quality:** a testing page that sends questions to the AI and stores every answer in a database, and a performance report built with SQL.
 
 When the AI passes a case to a person, it creates the ticket with a summary, so the customer doesn't have to repeat anything.
 

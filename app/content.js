@@ -98,9 +98,9 @@ export function loadCaseStudy() {
   return { title: text.match(/^# (.+)$/m)[1], body: text.replace(/^# .+$/m, '').replace(/^> .+$/m, '').trim() };
 }
 
-// Splits project-queries.sql into numbered blocks: "-- 1. Title" followed by the query.
-export function loadQueries() {
-  return read('sql', 'project-queries.sql').split(/^(?=-- \d+\. )/m).slice(1).map((block) => {
+// Splits a file of queries into numbered blocks: "-- 1. Title" followed by the query.
+export function loadQueries(file = 'project-queries.sql') {
+  return read('sql', file).split(/^(?=-- \d+\. )/m).slice(1).map((block) => {
     const [first, ...rest] = block.split('\n');
     return { title: first.replace(/^-- /, '').trim(), sql: rest.join('\n').trim() };
   });

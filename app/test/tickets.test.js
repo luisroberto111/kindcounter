@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as desk from '../tickets.js';
-import { putArticle } from '../content.js';
+import { putArticle, loadQueries } from '../content.js';
+import { runQueriesOn } from '../db.js';
 
 const at = (s) => Date.parse(s + '-04:00');
 const hours = (s, h) => desk.addWorkingHours(at(s), h);
@@ -52,6 +53,9 @@ test('sample tickets and report agree, and reset restores them', () => {
   const db = desk.openStore(':memory:');
   let r = desk.report(db);
   assert.deepEqual([r.total, r.open + r.waiting + r.solved, r.chats.total], [10, 10, 0]);
+  const [topics, teams, late, onTime] = runQueriesOn(db, loadQueries('support-queries.sql')).map((q) => { assert.equal(q.status, 'ok', q.error); return q.rows; });
+  const sum = (rows, i) => rows.reduce((n, x) => n + x[i], 0);
+  assert.deepEqual([sum(topics, 1), sum(teams, 1), sum(teams, 2), late.length, sum(onTime, 1), sum(onTime, 2)], [r.total, r.open, r.waiting, r.overdue, r.replied, r.onTime]);
   make(db);
   desk.resetStore(db);
   assert.equal(desk.report(db).total, 10);

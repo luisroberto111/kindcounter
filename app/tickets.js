@@ -141,7 +141,6 @@ export function report(db, now = Date.now()) {
     escalated: n((t) => t.escalated_at), replied: waits.length,
     onTime: n((t) => t.first_reply_at && t.first_reply_at <= t.reply_due),
     medianMinutes: waits.length ? Math.round(waits.length % 2 ? waits[mid] : (waits[mid - 1] + waits[mid]) / 2) : null,
-    topics: Object.entries(TOPICS).map(([k, v]) => ({ label: v.label, count: n((t) => t.topic === k) })).sort((a, b) => b.count - a.count),
     chats: db.prepare('SELECT COUNT(*) total, COUNT(ticket_id) tickets FROM chats').get(),
   };
 }

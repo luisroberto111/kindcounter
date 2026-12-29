@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadArticles, putArticle, writeArticle, loadFeatured, loadQueries, loadCaseStudy, contentVersion } from './content.js';
-import { openDb, syncTests, listRuns, listResults, getStory, markResult, reviewRun, runQueries, CAUSES, SETS } from './db.js';
+import { openDb, syncTests, listRuns, listResults, getStory, markResult, reviewRun, runQueries, runQueriesOn, CAUSES, SETS } from './db.js';
 import { askAgent, explainError, failedCost, hasKey, searchArticles, MODEL } from './agent.js';
 import * as desk from './tickets.js';
 import { createLimiter, createConversations, PUBLIC_MAX_TOKENS, RESERVE } from './limits.js';
@@ -137,7 +137,7 @@ const routes = {
   'POST /api/chat': chat,
   'GET /api/tickets': (_, __, s) => desk.listTickets(s.db),
   'GET /api/ticket': (_, url, s) => desk.getTicket(s.db, url.searchParams.get('id'), url.searchParams.get('as') === 'customer'),
-  'GET /api/report': (_, __, s) => desk.report(s.db),
+  'GET /api/report': (_, __, s) => ({ ...desk.report(s.db), queries: runQueriesOn(s.db, loadQueries('support-queries.sql')) }),
   'GET /api/articles': (_, __, s) => s.all(),
   'POST /api/request': async (req, _, s) => {
     const { conversation, topic, message } = await body(req);

@@ -84,9 +84,9 @@ export function reviewRun(db, id, date) {
   db.prepare('UPDATE runs SET notes = ? WHERE run_id = ?').run(r.notes.replace(UNREVIEWED, `Reviewed by a person on ${date}.`), id);
 }
 
-// Runs the queries written in project-queries.sql. The connection is read-only, so a query can't change results.
-export function runQueries(queries, file = DB_PATH) {
-  const db = new DatabaseSync(file, { readOnly: true });
+// Runs the queries behind the reports. While they run, the database refuses any change.
+export function runQueriesOn(db, queries) {
+  db.exec('PRAGMA query_only = ON');
   try {
     return queries.map((q) => {
       if (!q.sql.replace(/--.*$/gm, '').trim()) return { ...q, status: 'empty' };
@@ -95,5 +95,9 @@ export function runQueries(queries, file = DB_PATH) {
         return { ...q, status: 'ok', columns: rows.length ? Object.keys(rows[0]) : [], rows: rows.slice(0, 100).map((r) => Object.values(r)) };
       } catch (e) { return { ...q, status: 'error', error: e.message }; }
     });
-  } finally { db.close(); }
+  } finally { db.exec('PRAGMA query_only = OFF'); }
+}
+export function runQueries(queries, file = DB_PATH) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try { return runQueriesOn(db, queries); } finally { db.close(); }
 }

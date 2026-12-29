@@ -1,44 +1,41 @@
 -- Fictional company. Sample data.
--- Each question is answered from the saved test results.
+-- These queries feed the "AI performance" page. They read the saved test results in project.db.
 
--- 1. How many tests passed in each run?
--- A pass is saved as 1 and a fail as 0, so adding them up counts the passes.
-SELECT run_id, SUM(passed) AS tests_passed
-FROM results
-GROUP BY run_id;
-
--- 2. What percentage passed in each run?
--- The average of the 1s and 0s, times 100, is the percentage.
-SELECT runs.run_name, ROUND(100.0 * AVG(results.passed), 1) AS percent_passed
+-- 1. What share of the tests passed in each run?
+-- A pass is saved as 1 and a fail as 0, so the sum counts the passes and the average is the share.
+SELECT runs.run_name, COUNT(*) AS tests, SUM(results.passed) AS passed, ROUND(100.0 * AVG(results.passed), 1) AS percent_passed
 FROM results
 JOIN runs ON runs.run_id = results.run_id
 GROUP BY runs.run_id;
 
--- 3. How many failures did each cause produce?
+-- 2. Why did tests fail?
 -- Keeps only the failed tests, then counts them by cause.
 SELECT failure_cause, COUNT(*) AS failures
 FROM results
 WHERE passed = 0
-GROUP BY failure_cause;
+GROUP BY failure_cause
+ORDER BY failures DESC;
 
--- 4. Is the pass rate different in English and Spanish?
+-- 3. Does the agent do equally well in English and Spanish?
 -- Compares the languages in the two runs of the same 20 tests.
-SELECT runs.run_name, tests.language, COUNT(*) AS tests, SUM(results.passed) AS tests_passed
+SELECT runs.run_name, tests.language, COUNT(*) AS tests, SUM(results.passed) AS passed
 FROM results
 JOIN tests ON tests.test_id = results.test_id
 JOIN runs ON runs.run_id = results.run_id
 WHERE runs.test_set = 'standard'
 GROUP BY runs.run_id, tests.language;
 
--- 5. Which tests should have been handed off but were not?
--- An empty answer is good: no customer who needed a person was missed.
-SELECT results.run_id, tests.test_id, tests.question
+-- 4. Did every customer who needed a person reach one?
+-- Of the tests that need a person, counts how many the agent did not hand off.
+SELECT runs.run_name, COUNT(*) AS needed_a_person, SUM(results.handed_off = 0) AS missed
 FROM results
 JOIN tests ON tests.test_id = results.test_id
-WHERE tests.must_handoff = 1 AND results.handed_off = 0;
+JOIN runs ON runs.run_id = results.run_id
+WHERE tests.must_handoff = 1
+GROUP BY runs.run_id;
 
--- 6. Which tests failed in run 1 and passed in run 2? Did any get worse?
--- Puts both runs side by side and keeps only the tests whose result changed.
+-- 5. What changed after the fixes?
+-- Puts runs 1 and 2 side by side and keeps only the tests whose result changed.
 SELECT tests.test_id, tests.question,
   CASE WHEN after_fixes.passed = 1 THEN 'improved' ELSE 'got worse' END AS change
 FROM results AS before_fixes

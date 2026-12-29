@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseCsv, loadArticles, loadGuidance, loadTests, loadQueries, loadFeatured, loadCaseStudy, parseFeatured } from '../content.js';
-import { openDb, syncTests, listRuns, listResults, getStory, markResult, reviewRun, runQueries } from '../db.js';
+import { openDb, syncTests, listRuns, listResults, getStory, markResult, reviewRun, runQueries, runQueriesOn } from '../db.js';
 import { searchArticles } from '../agent.js';
 
 const tempDb = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kc-')), 'test.db');
@@ -21,7 +21,7 @@ test('project content is complete', () => {
   const t = loadTests();
   assert.ok(t.length >= 20);
   assert.ok(t.filter((x) => x.language === 'es').length >= 6);
-  assert.equal(loadQueries().length, 6);
+  assert.deepEqual([loadQueries().length, loadQueries('support-queries.sql').length], [5, 4]);
   assert.ok(loadQueries().every((q) => /SELECT/.test(q.sql)));
   assert.match(loadCaseStudy().title, /18 of 20/);
 });
@@ -79,6 +79,11 @@ test('the query page can read but never change data', () => {
   const [a, b, c, d] = runQueries([{ sql: 'SELECT 1 AS n' }, { sql: 'DELETE FROM tests' }, { sql: '-- nothing yet' }, { sql: 'SELEC 1' }], file);
   assert.deepEqual([a.status, a.rows], ['ok', [[1]]]);
   assert.match(b.error, /readonly/);
+  const live = openDb(tempDb());
+  assert.equal(runQueriesOn(live, [{ sql: 'DELETE FROM tests' }])[0].status, 'error');
+  live.exec('DELETE FROM tests'); // changes work again afterwards
+  live.close();
+  assert.ok(runQueries(loadQueries()).every((q) => q.status === 'ok'));
   assert.equal(c.status, 'empty');
   assert.equal(d.status, 'error');
 });

@@ -1,5 +1,5 @@
 // The support desk: the customer side (BillHazel) and the support team side (KindCounter).
-import { main, h, api, head, show, errorBox, markdown } from './ui.js';
+import { main, h, api, head, show, errorBox, markdown, fact, bars, chart, rowsOf } from './ui.js';
 
 const when = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -175,15 +175,19 @@ export async function articlesPage({ state, id, live }) {
         : h('p', { cls: 'muted' }, 'Choose an article to edit it, or write a new one.')));
 }
 
-export async function reportsPage({ live }) {
+export async function reportsPage({ state, live }) {
   const r = await api('report');
   if (!live()) return;
   const time = (m) => m == null ? 'No replies yet' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
-  const max = Math.max(1, ...r.topics.map((t) => t.count));
-  const line = (label, value, text, alert) => h('div', { cls: `card fact ${alert ? 'alert' : ''}` }, h('dt', {}, label), h('dd', {}, h('strong', {}, value), h('span', { cls: 'small muted' }, text)));
-  show(head('Reports', 'Calculated from the tickets in the inbox. The first 10 are invented samples, so these are not real results.'),
-    h('dl', { cls: 'facts' }, line('Needs reply', r.open, `${r.waiting} waiting for the customer, ${r.solved} solved`), line('Late', r.overdue, 'past the deadline without a first reply', r.overdue > 0), line('Escalated', `${r.escalated} of ${r.total}`, 'sent to another team'),
-      line('First reply on time', `${r.onTime} of ${r.replied}`, 'replied before the deadline'), line('Typical first reply', time(r.medianMinutes), 'median, counting nights and weekends')),
-    h('section', { cls: 'card' }, h('h2', {}, 'What customers ask about'), h('div', { cls: 'scores' }, r.topics.map((t) => { const fill = h('i'); fill.style.width = `${(100 * t.count) / max}%`; return h('div', { cls: 'score' }, h('span', {}, t.label), h('div', { cls: 'bar' }, fill), h('strong', {}, t.count)); }))),
+  const [topics, teams, late, onTime] = r.queries.map(rowsOf);
+  const most = (list, key) => Math.max(1, ...list.map((x) => x[key]));
+  show(head('Reports', 'BillHazel\'s sample tickets. The figures change as you work in the inbox.'),
+    h('dl', { cls: 'facts' }, fact('Needs reply', r.open, `${r.waiting} waiting for the customer, ${r.solved} solved`), fact('Late', r.overdue, 'past the deadline without a first reply', r.overdue > 0), fact('Escalated', `${r.escalated} of ${r.total}`, 'sent to another team'),
+      fact('First reply on time', `${r.onTime} of ${r.replied}`, 'replied before the deadline'), fact('Typical first reply', time(r.medianMinutes), 'median, counting nights and weekends')),
+    chart('Late tickets', 'Past the deadline without a first reply. Answer these first.', r.queries[2], late.length ? h('ul', { cls: 'changes' }, late.map((t) => h('li', {}, h('span', { cls: 'tag fail' }, `Due ${when(t.reply_due)}`), h('a', { href: `#/inbox/${t.ticket_id}` }, t.subject), h('span', { cls: 'small muted' }, `#${t.ticket_id}, ${t.team}`)))) : h('p', { cls: 'muted' }, 'No late tickets.')),
+    h('div', { cls: 'pair' },
+      chart('What customers ask about', 'All tickets, by topic.', r.queries[0], bars(topics.map((t) => [state.desk.topics[t.topic], t.tickets, most(topics, 'tickets')]))),
+      chart('Open work by team', 'Tickets that need an answer from the team.', r.queries[1], bars(teams.map((t) => [t.team, t.open, most(teams, 'open')])))),
+    chart('First replies on time, by priority', 'Tickets that already have a first reply.', r.queries[3], onTime.length ? bars(onTime.map((p) => [`${cap(p.priority)}, average ${time(p.average_minutes)}`, p.on_time, p.replied, `${p.on_time} of ${p.replied}`])) : h('p', { cls: 'muted' }, 'No replies yet.')),
     h('section', { cls: 'card' }, h('h2', {}, 'AI agent'), r.chats.total ? h('p', {}, h('strong', {}, `${r.chats.tickets} of ${r.chats.total}`), ' conversations became tickets. The rest ended without one, which doesn\'t prove they were solved.') : h('p', { cls: 'muted' }, 'No AI conversations yet.')));
 }

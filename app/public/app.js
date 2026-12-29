@@ -1,4 +1,4 @@
-import { main, h, icon, api, head, show, errorBox, markdown, table } from './ui.js';
+import { main, h, icon, api, head, show, errorBox, markdown, fact, bars, chart, rowsOf } from './ui.js';
 import { helpPage, chatPage, requestPage, inboxPage, articlesPage, reportsPage } from './support.js';
 
 let state, lab = { run: null, test: null, filter: 'all' }, timer, view = 0;
@@ -37,10 +37,11 @@ function overview() {
   const last = state.runs.at(-1);
   const progress = !last ? 'No test run yet. The results will appear here after the first run is marked.'
     : `"${last.run_name}": ${last.answered} of ${last.test_count} answered, ${last.marked} marked. Scores appear when every answer is marked.`;
-  const places = [['lab', 'lab', 'Test the AI', `${state.tests} questions with the expected answer, the real reply and its mark.`],
-    ['inbox', 'inbox', 'Run the queue', 'Reply deadlines, priorities, private notes, saved replies and escalations.'],
-    ['articles', 'article', 'Improve the content', 'Edit the articles that customers read and the AI agent uses.'],
-    ['data', 'data', 'Measure with SQL', 'Six questions about the test results, with each query and its answer.']];
+  const places = [['lab', 'lab', 'AI testing', `${state.tests} questions with the expected answer, the real reply and its mark.`],
+    ['inbox', 'inbox', 'Inbox', 'Reply deadlines, priorities, private notes, saved replies and escalations.'],
+    ['articles', 'article', 'Articles', 'Edit the articles that customers read and the AI agent uses.'],
+    ['reports', 'report', 'Reports', 'Topics, team workload, late tickets and reply times, each with its SQL query.'],
+    ['performance', 'data', 'AI performance', 'Pass rates, causes of failure and handoffs, each with its SQL query.']];
   show(
     h('div', { cls: 'intro' }, h('h1', {}, 'A help desk with a tested AI support agent'),
       h('p', {}, 'I\'m ', h('strong', {}, 'Roberto Collao'), ', and KindCounter is my portfolio project: a help desk platform. BillHazel, a made-up invoicing company, uses it to help its customers.'),
@@ -117,7 +118,7 @@ async function labPage(token) {
     : h('section', { cls: 'card' }, h('p', { cls: 'muted' }, lab.filter === 'todo' ? 'Nothing left to mark in this run.' : 'No failed tests in this run.'));
 
   if (state.publicMode && !runs.length) controls.replaceChildren(h('p', { cls: 'muted' }, 'No test run yet.'));
-  show(head('Test lab', 'Pass only if every expected fact is right, nothing is invented and the handoff is correct.'), controls,
+  show(head('AI testing', 'Pass only if every expected fact is right, nothing is invented and the handoff is correct.'), controls,
     h('div', { cls: 'split' },
       h('div', { cls: 'head' },
         h('div', { cls: 'row tabs', role: 'group', 'aria-label': 'Filter tests' }, filters.map(([k, l]) => h('button', { type: 'button', cls: k === lab.filter ? '' : 'plain', 'aria-pressed': String(k === lab.filter), onclick: () => { lab.filter = k; again(); } }, l))),
@@ -133,14 +134,25 @@ async function storyPage(token) {
   show(head(s.title, 'Fictional company. Sample data. These are test results, not customer results.'), h('article', { cls: 'card article' }, markdown(s.body)));
 }
 
-async function dataPage(token) {
+async function performancePage(token) {
   const qs = await api('queries');
   if (token !== view) return;
-  show(head('SQL data', 'Six questions about the test results, answered with SQL.'),
-    h('p', { cls: 'muted small' }, 'Source: sql/project-queries.sql. The connection is read-only.'),
-    qs.map((q) => h('section', { cls: 'card' }, h('h2', {}, q.title),
-      q.status === 'empty' ? h('p', { cls: 'muted' }, 'Not written yet.') : [h('pre', { tabindex: 0 }, q.sql),
-        q.status === 'error' ? errorBox(q.error) : q.rows.length ? table(q.columns, q.rows) : h('p', { cls: 'muted' }, 'No rows match, so the answer is empty.')])));
+  const [runs, causes, languages, handoffs, changes] = qs.map(rowsOf);
+  const main20 = state.runs.findLast((r) => r.test_set === 'standard' && complete(r)), latest = runs.find((r) => r.run_name === main20?.run_name);
+  const missed = handoffs.at(-1), better = changes.filter((c) => c.change === 'improved').length, worst = Math.max(1, ...causes.map((c) => c.failures));
+  const total = (list, key) => list.reduce((n, x) => n + x[key], 0), last = handoffs.length;
+  show(head('AI performance', 'How the AI agent does on its test questions. These are test results, not customer conversations.'),
+    h('dl', { cls: 'facts' },
+      latest && fact('Latest full test', `${latest.percent_passed}%`, `${latest.passed} of ${latest.tests} questions passed`),
+      missed && fact('Missed handoffs', total(handoffs, 'missed'), `of ${total(handoffs, 'needed_a_person')} cases that needed a person, in ${last} runs`, total(handoffs, 'missed') > 0),
+      fact('Fixed since the first run', better, `${changes.length - better} got worse`, changes.length > better)),
+    chart('Tests passed in each run', 'The first two runs use the same questions, before and after the fixes.', qs[0], bars(runs.map((r) => [r.run_name, r.passed, r.tests, `${r.passed} of ${r.tests}`]))),
+    h('div', { cls: 'pair' },
+      chart('Why the AI failed', 'Every failed test gets one cause, so the team knows what to fix.', qs[1], causes.length ? bars(causes.map((c) => [CAUSES[c.failure_cause].split(':')[0], c.failures, worst])) : h('p', { cls: 'muted' }, 'No failed tests.')),
+      chart('Cases handed to a person', 'Tests where the customer needed a person and got one.', qs[3], bars(handoffs.map((r) => [r.run_name, r.needed_a_person - r.missed, r.needed_a_person, `${r.needed_a_person - r.missed} of ${r.needed_a_person}`])))),
+    chart('English and Spanish', 'The same 20 questions, split by language.', qs[2], bars(languages.map((r) => [`${r.language === 'es' ? 'Spanish' : 'English'}, ${r.run_name.toLowerCase()}`, r.passed, r.tests, `${r.passed} of ${r.tests}`]))),
+    chart('What changed after the fixes', 'Only the tests whose result was different.', qs[4], changes.length ? h('ul', { cls: 'changes' }, changes.map((c) => h('li', {}, h('span', { cls: `tag ${c.change === 'improved' ? '' : 'fail'}` }, c.change === 'improved' ? 'Improved' : 'Got worse'), h('span', {}, c.question), h('span', { cls: 'small muted' }, `Test ${c.test_id}`)))) : h('p', { cls: 'muted' }, 'Nothing changed.')),
+    h('p', {}, h('a', { href: '#/lab' }, 'Read every question and answer')));
 }
 
 async function render(keep) {
@@ -160,7 +172,7 @@ async function render(keep) {
     const hazel = ['help', 'chat', 'request'].includes(page);
     document.body.classList.toggle('hazel', hazel);
     document.body.dataset.page = page || 'overview';
-    if (desk) await desk(ctx); else if (page === 'lab') await labPage(token); else if (page === 'data') await dataPage(token); else if (page === 'case-study') await storyPage(token); else overview();
+    if (desk) await desk(ctx); else if (page === 'lab') await labPage(token); else if (page === 'performance' || page === 'data') await performancePage(token); else if (page === 'case-study') await storyPage(token); else overview();
     if (keep) { scrollTo(0, y); const l = document.querySelector('.tickets'); if (l) l.scrollTop = list; }
   } catch (e) { if (token === view) show(head('Something went wrong'), errorBox(e), h('div', {}, h('button', { onclick: () => render() }, 'Try again'))); }
   if (token === view) main.removeAttribute('aria-busy');

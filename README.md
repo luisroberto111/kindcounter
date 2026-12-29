@@ -21,9 +21,9 @@ The [case study](docs/case-study.md) explains the two failures, the fixes and th
 
 ## What you can try
 - **As a customer:** search the help center, ask the AI agent in English or Spanish, or send a request to a person.
-- **As the support team:** answer tickets, write private notes, escalate to another team, edit articles and see reports.
-- **Test lab:** read every question, the expected answer, what the AI said and how it was marked.
-- **SQL data:** six questions about the results, answered with SQL.
+- **As the support team:** answer tickets, write private notes, escalate to another team, edit articles and see reports built with SQL.
+- **AI testing:** read every question, the expected answer, what the AI said and how it was marked.
+- **AI performance:** pass rates, causes of failure and handoffs. Every chart has a **View SQL** link.
 
 It is a demo: it sends no emails and has no logins. Online, each visitor gets a private copy of the tickets and articles.
 
@@ -32,7 +32,7 @@ It is a demo: it sends no emails and has no logins. Online, each visitor gets a 
 |---|---|
 | Website and server (Node.js, no framework) | `app` |
 | Company rules, help articles, agent guidance and tests | `companies/billhazel` |
-| Test results and SQL queries (SQLite) | `sql` |
+| Test results and the SQL queries behind the reports (SQLite) | `sql` |
 | Case study, test method and API notes | `docs` |
 
 The AI agent uses the Claude API. It returns the reply together with the topic, a ticket title and a summary, so the ticket goes to the right team.
