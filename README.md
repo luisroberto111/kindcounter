@@ -2,6 +2,8 @@
 
 > Fictional company. Sample data. Test results are not customer results.
 
+Portfolio project by **Roberto Collao**.
+
 KindCounter is a fictional help desk platform, similar in idea to Zendesk or Intercom. BillHazel, a fictional invoicing company, uses it to support its customers.
 
 **[Try it live](https://kindcounter.onrender.com)**. The free server sleeps when nobody is using it, so the first visit can take about a minute.

@@ -43,7 +43,7 @@ function overview() {
     ['data', 'data', 'Measure with SQL', 'Six questions about the test results, with each query and its answer.']];
   show(
     h('div', { cls: 'intro' }, h('h1', {}, 'A help desk with a tested AI support agent'),
-      h('p', {}, 'KindCounter is a help desk platform built for my portfolio. BillHazel, a made-up invoicing company, uses it to help its customers.'),
+      h('p', {}, 'I\'m ', h('strong', {}, 'Roberto Collao'), ', and KindCounter is my portfolio project: a help desk platform. BillHazel, a made-up invoicing company, uses it to help its customers.'),
       h('div', { cls: 'row' }, h('a', { cls: 'button', href: '#/chat' }, 'Ask the AI agent'), h('a', { cls: 'button plain', href: '#/inbox' }, 'Open the team inbox'))),
     h('section', { cls: 'card', 'aria-label': 'Test results' }, h('h2', {}, 'Test questions the AI agent passed'),
       done.length ? h('div', { cls: 'runs' }, done.map((r) => h('div', { cls: 'run' }, h('span', {}, r.run_name), h('strong', {}, r.passed, h('small', {}, ` of ${r.answered}`)),
