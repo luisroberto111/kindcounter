@@ -13,6 +13,13 @@ export function h(tag, props = {}, ...kids) {
   el.append(...kids.flat(9).filter((x) => x != null && x !== false));
   return el;
 }
+// One icon from icons.svg.
+export function icon(name, cls = '') {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  svg.setAttribute('class', `icon ${cls}`); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', `/icons.svg#${name}`); svg.append(use);
+  return svg;
+}
 export async function api(path, data) {
   let res;
   try {

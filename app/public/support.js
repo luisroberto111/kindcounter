@@ -15,7 +15,9 @@ const guard = (box, fn) => async (e) => {
 };
 
 /* ---------- Customer side ---------- */
-const shop = (state, title, text) => [h('div', { cls: 'shop' }, h('a', { href: '#/help' }, 'BillHazel Help'), h('span', { cls: 'small' }, `You are playing ${state.desk.customer}, a freelance designer`)), head(title, text)];
+const shop = (state, title, text) => [h('div', { cls: 'shop' }, h('a', { href: '#/help' }, 'BillHazel Help Center'), h('span', { cls: 'small' }, `You are playing ${state.desk.customer}, a freelance designer`)), title && head(title, text)];
+const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const face = (name, kind) => h('span', { cls: `face ${kind}`, 'aria-hidden': 'true' }, kind === 'ai' ? h('img', { src: '/bell.svg', alt: '', width: 19, height: 19 }) : initials(name));
 
 export function helpPage({ state, id }) {
   const a = state.articles.find((x) => x.slug === id);
@@ -30,18 +32,21 @@ export function helpPage({ state, id }) {
     status.textContent = !words.length ? '' : found.length ? `${found.length} found` : 'No article has all those words. Try fewer words, or ask a question below.';
   };
   draw('');
-  show(shop(state, 'How can we help?'), h('label', {}, 'Search the articles', h('input', { type: 'search', placeholder: 'For example: refund', oninput: (e) => draw(e.target.value) })), status, list, ask);
+  show(shop(state), h('div', { cls: 'hero' }, h('h1', {}, 'How can we help?'), h('label', {}, 'Search the articles', h('input', { type: 'search', placeholder: 'For example: refund', oninput: (e) => draw(e.target.value) }))), status, list, ask);
 }
 
+const STARTERS = [['en', 'My client paid, but the invoice still says unpaid.'], ['es', 'Me cobraron dos veces este mes. ¿Me devuelven el dinero?'], ['en', 'I already checked spam and my password email still hasn\'t arrived.']];
 let chat = [], conversation, ticket;
 export function chatPage({ state, live }) {
-  const log = h('div', { cls: 'chat', role: 'log', 'aria-live': 'polite' }), foot = h('div', { cls: 'head' }), problem = h('div');
+  const log = h('div', { cls: 'chat', role: 'log', 'aria-live': 'polite' }), foot = h('div', { cls: 'head foot' }), problem = h('div');
   const links = (slugs) => slugs.map((s) => state.articles.find((a) => a.slug === s)).filter(Boolean).map((a) => h('li', {}, h('a', { href: `#/help/${a.slug}` }, a.title)));
   const draw = () => {
     log.replaceChildren(...(chat.length ? chat.map((m) => h('div', { cls: `msg ${m.role === 'user' ? 'me' : ''}` },
-      m.error ? errorBox(m.error) : h('div', { cls: `says ${m.role === 'user' ? '' : 'ai'}` }, m.content),
+      face(state.desk.customer, m.role === 'user' ? '' : 'ai'),
+      m.error ? errorBox(m.error) : m.waiting ? h('div', { cls: 'says ai typing', role: 'status', 'aria-label': 'The AI agent is writing' }, h('i'), h('i'), h('i')) : h('div', { cls: `says ${m.role === 'user' ? '' : 'ai'}` }, m.content),
       m.articles?.length > 0 && h('div', { cls: 'small' }, h('span', { cls: 'muted' }, m.offline ? 'Closest articles' : 'Articles used'), h('ul', { cls: 'list' }, links(m.articles)))))
-      : [h('p', { cls: 'muted' }, 'Write as a customer would. Spanish works too.')]));
+      : [h('p', { cls: 'muted' }, 'Write as a customer would, in English or Spanish, or try one of these:'),
+        h('div', { cls: 'starters' }, STARTERS.map(([lang, q]) => h('button', { type: 'button', cls: 'plain', lang, onclick: () => { const box = foot.querySelector('#q'); box.value = q; box.form.requestSubmit(); } }, q)))]));
     drawFoot();
   };
   const reset = () => { chat = []; conversation = ticket = undefined; draw(); };
@@ -56,11 +61,12 @@ export function chatPage({ state, live }) {
       if (!text || send.disabled) return;
       const convo = chat;
       convo.push({ role: 'user', content: text });
-      const wait = { role: 'assistant', content: 'Writing...' };
+      const wait = { role: 'assistant', content: '', waiting: true };
       convo.push(wait); draw();
       foot.querySelectorAll('button, textarea, select').forEach((x) => { x.disabled = true; });
       try {
         const a = await api('chat', { conversation, message: text });
+        wait.waiting = false;
         Object.assign(wait, a.offline
           ? { offline: true, content: a.articles.length ? `${a.reason} These articles may help.` : `${a.reason} No article matched your words.`, articles: a.articles.map((x) => x.slug) }
           : { content: a.reply, articles: a.articles });
@@ -73,18 +79,18 @@ export function chatPage({ state, live }) {
     // Without the AI there is no conversation on the server, so send what the customer wrote.
     const mine = () => conversation ? '' : chat.filter((m) => m.role === 'user').map((m) => m.content).join('\n').slice(-state.maxChars);
     foot.replaceChildren(h('form', { cls: 'ask', onsubmit: submit }, h('label', { for: 'q' }, 'Your message', box), send),
-      ...(chat.length ? [h('form', { cls: 'row', onsubmit: guard(problem, async () => { ticket = (await api('request', { conversation, topic: topic.value, message: mine() })).ticket; if (live()) draw(); }) },
+      ...(chat.length ? [h('form', { cls: 'row end', onsubmit: guard(problem, async () => { ticket = (await api('request', { conversation, topic: topic.value, message: mine() })).ticket; if (live()) draw(); }) },
         h('label', {}, 'Prefer a person?', topic), h('button', { cls: 'plain' }, 'Send a request'), h('button', { type: 'button', cls: 'plain', onclick: reset }, 'New conversation'))] : []));
   }
-  show(shop(state, 'Ask a question', 'You are talking to an AI, not a person.'),
+  show(shop(state, 'Ask a question'),
     state.hasKey ? state.publicMode && h('p', { cls: 'notice' }, 'Please don\'t enter personal information. Messages are sent to Anthropic\'s Claude API, which may keep them for 30 days.')
       : h('p', { cls: 'notice' }, h('strong', {}, 'The AI is off. '), 'For now, this page suggests articles and you can still send a request to a person.'),
-    h('section', { cls: 'card' }, log, foot, problem));
+    h('section', { cls: 'card chatbox' }, h('header', {}, face('AI', 'ai'), h('div', {}, h('h2', {}, 'BillHazel assistant'), h('p', {}, 'You are talking to an AI. It can pass you to a person.'))), log, foot, problem));
   draw();
 }
 
 const bubble = (m, own) => m.kind === 'event' ? h('p', { cls: 'event' }, `${m.body} `, h('span', { cls: 'muted' }, when(m.created_at)))
-  : h('div', { cls: `msg ${own(m) ? 'me' : ''}` }, h('span', { cls: 'small muted' }, `${m.author}${m.kind === 'note' ? ', private note' : ''}, ${when(m.created_at)}`), h('div', { cls: `says ${m.kind}` }, m.body));
+  : h('div', { cls: `msg ${own(m) ? 'me' : ''}` }, face(m.author, m.kind === 'ai' ? 'ai' : m.kind === 'customer' ? '' : 'team'), h('span', { cls: 'small muted' }, `${m.author}${m.kind === 'note' ? ', private note' : ''}, ${when(m.created_at)}`), h('div', { cls: `says ${m.kind}` }, m.body));
 
 export async function requestPage({ state, id, again, live }) {
   const t = await api(`ticket?as=customer&id=${encodeURIComponent(id)}`);
@@ -135,18 +141,17 @@ function ticketDetail(state, t, again) {
   const field = (label, name, list, current) => h('label', {}, label, h('select', { onchange: act((e) => post('ticket/update', { [name]: e.target.value || null })) }, options(list, current ?? '')));
   const team = h('select', { required: true }, h('option', { value: '' }, 'Choose a team'), state.desk.teams.filter((x) => x !== t.team).map((x) => h('option', { value: x }, x)));
   const reason = h('input', { required: true, maxlength: 500, placeholder: 'What they need to do, and why' }), urgent = h('input', { type: 'checkbox' });
+  const props = [field('Status', 'status', [['open', 'Open'], ['waiting', 'Waiting'], ['solved', 'Solved']], t.status), field('Priority', 'priority', ['urgent', 'normal', 'low'].map((p) => [p, cap(p)]), t.priority),
+      field('Assigned to', 'assignee', [['', 'Nobody'], ...state.desk.agents.map((a) => [a, a])], t.assignee), h('div', { cls: 'only' }, h('strong', {}, 'Team'), h('span', {}, t.team))];
+  const escalate = h('details', {}, h('summary', {}, 'Escalate ticket'), h('form', { cls: 'head', onsubmit: act(() => post('ticket/escalate', { team: team.value, reason: reason.value, urgent: urgent.checked })) },
+      h('label', {}, 'Team', team), h('label', {}, 'Reason', reason), h('label', { cls: 'tick' }, urgent, h('span', {}, 'Make it urgent')), h('div', { cls: 'row' }, h('button', { cls: 'plain' }, 'Escalate'))));
   return h('section', { cls: 'card detail', 'aria-label': `Ticket ${t.ticket_id}` },
-    h('a', { cls: 'back', href: '#/inbox' }, 'Back to the list'),
-    h('div', { cls: 'row' }, h('h2', {}, t.subject), dueTag(t), t.escalated_at && h('span', { cls: 'tag wait' }, 'Escalated')),
-    h('p', { cls: 'small muted' }, `#${t.ticket_id} from ${t.customer}, ${state.desk.topics[t.topic]}, ${t.source === 'ai' ? 'after talking to the AI agent' : 'sent as a request'}`),
-    t.summary && h('div', { cls: 'notice' }, h('strong', {}, 'AI summary: '), t.summary),
-    h('div', { cls: 'fields' }, field('Status', 'status', [['open', 'Open'], ['waiting', 'Waiting'], ['solved', 'Solved']], t.status), field('Priority', 'priority', ['urgent', 'normal', 'low'].map((p) => [p, cap(p)]), t.priority),
-      field('Assigned to', 'assignee', [['', 'Nobody'], ...state.desk.agents.map((a) => [a, a])], t.assignee), h('div', { cls: 'only' }, h('strong', {}, 'Team'), h('span', { cls: 'fixed' }, t.team))),
+    h('header', {}, h('a', { cls: 'back', href: '#/inbox' }, 'Back to the list'), h('div', { cls: 'row' }, h('h2', {}, t.subject), dueTag(t), t.escalated_at && h('span', { cls: 'tag wait' }, 'Escalated')),
+    h('p', { cls: 'small muted' }, `#${t.ticket_id} from ${t.customer}, ${state.desk.topics[t.topic]}, ${t.source === 'ai' ? 'after talking to the AI agent' : 'sent as a request'}`)),
+    h('div', { cls: 'work' }, h('div', { cls: 'convo' }, t.summary && h('div', { cls: 'notice' }, h('strong', {}, 'AI summary: '), t.summary),
     h('div', { cls: 'chat thread' }, t.messages.map((m) => bubble(m, (x) => ['ai', 'reply', 'note'].includes(x.kind)))),
-    h('form', { cls: 'head', onsubmit: act(async () => { const data = { as: as.value, body: box.value }; await api('ticket/reply', { id: t.ticket_id, ...data }); delete draft[t.ticket_id]; await again(); }) },
-      h('div', { cls: 'fields' }, h('label', {}, 'Type', as), h('label', {}, 'Saved reply', macro)), h('label', {}, 'Message', box), h('div', { cls: 'row' }, send)),
-    h('details', {}, h('summary', {}, 'Escalate to another team'), h('form', { cls: 'head', onsubmit: act(() => post('ticket/escalate', { team: team.value, reason: reason.value, urgent: urgent.checked })) },
-      h('label', {}, 'Team', team), h('label', {}, 'Reason', reason), h('label', { cls: 'tick' }, urgent, h('span', {}, 'Make it urgent')), h('div', { cls: 'row' }, h('button', { cls: 'plain' }, 'Escalate')))), problem);
+    h('form', { cls: 'head reply', onsubmit: act(async () => { const data = { as: as.value, body: box.value }; await api('ticket/reply', { id: t.ticket_id, ...data }); delete draft[t.ticket_id]; await again(); }) },
+      h('div', { cls: 'fields' }, h('label', {}, 'Type', as), h('label', {}, 'Saved reply', macro)), h('label', {}, 'Message', box), h('div', { cls: 'row' }, send)), problem), h('div', { cls: 'props' }, props, escalate)));
 }
 
 export async function articlesPage({ state, id, live }) {
@@ -175,11 +180,10 @@ export async function reportsPage({ live }) {
   if (!live()) return;
   const time = (m) => m == null ? 'No replies yet' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
   const max = Math.max(1, ...r.topics.map((t) => t.count));
-  const line = (label, value, text) => h('div', { cls: 'fact' }, h('dt', {}, label), h('dd', {}, h('strong', {}, value), h('span', { cls: 'small muted' }, text)));
+  const line = (label, value, text, alert) => h('div', { cls: `card fact ${alert ? 'alert' : ''}` }, h('dt', {}, label), h('dd', {}, h('strong', {}, value), h('span', { cls: 'small muted' }, text)));
   show(head('Reports', 'Calculated from the tickets in the inbox. The first 10 are invented samples, so these are not real results.'),
-    h('section', { cls: 'card' }, h('h2', {}, 'Right now'), h('dl', { cls: 'facts' },
-      line('Needs reply', r.open, `${r.waiting} waiting for the customer, ${r.solved} solved`), line('Late', r.overdue, 'past the deadline without a first reply'), line('Escalated', `${r.escalated} of ${r.total}`, 'sent to another team'))),
-    h('section', { cls: 'card' }, h('h2', {}, 'First reply'), h('dl', { cls: 'facts' }, line('On time', `${r.onTime} of ${r.replied}`, 'replied before the deadline'), line('Typical wait', time(r.medianMinutes), 'median, counting nights and weekends'))),
+    h('dl', { cls: 'facts' }, line('Needs reply', r.open, `${r.waiting} waiting for the customer, ${r.solved} solved`), line('Late', r.overdue, 'past the deadline without a first reply', r.overdue > 0), line('Escalated', `${r.escalated} of ${r.total}`, 'sent to another team'),
+      line('First reply on time', `${r.onTime} of ${r.replied}`, 'replied before the deadline'), line('Typical first reply', time(r.medianMinutes), 'median, counting nights and weekends')),
     h('section', { cls: 'card' }, h('h2', {}, 'What customers ask about'), h('div', { cls: 'scores' }, r.topics.map((t) => { const fill = h('i'); fill.style.width = `${(100 * t.count) / max}%`; return h('div', { cls: 'score' }, h('span', {}, t.label), h('div', { cls: 'bar' }, fill), h('strong', {}, t.count)); }))),
     h('section', { cls: 'card' }, h('h2', {}, 'AI agent'), r.chats.total ? h('p', {}, h('strong', {}, `${r.chats.tickets} of ${r.chats.total}`), ' conversations became tickets. The rest ended without one, which doesn\'t prove they were solved.') : h('p', { cls: 'muted' }, 'No AI conversations yet.')));
 }

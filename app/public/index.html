@@ -5,25 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KindCounter</title>
 <meta name="description" content="Portfolio project: a help desk with tickets, escalations, a help center and a tested AI agent. Fictional companies.">
+<meta name="theme-color" content="#0f3a34">
 <link rel="icon" href="/bell.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <a class="brand" href="#/"><img src="/bell.svg" alt="" width="28" height="28">KindCounter</a>
-  <nav aria-label="Main">
-    <a href="#/">Overview</a>
-    <a href="#/help">Customer side</a>
-    <a href="#/inbox">Inbox</a>
-    <a href="#/articles">Articles</a>
-    <a href="#/reports">Reports</a>
-    <a href="#/lab">Test lab</a>
-    <a href="#/data">Data</a>
+<header class="side">
+  <div class="side-top">
+    <a class="brand" href="#/"><span class="mark"><img src="/bell.svg" alt="" width="22" height="22"></span>KindCounter</a>
+    <button type="button" class="menu" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true"><use href="/icons.svg#menu"/></svg>Menu</button>
+  </div>
+  <nav id="nav" aria-label="Main">
+    <a href="#/"><svg class="icon" aria-hidden="true"><use href="/icons.svg#home"/></svg>Overview</a>
+    <p>Customer</p>
+    <a href="#/help"><svg class="icon" aria-hidden="true"><use href="/icons.svg#help"/></svg>Help center</a>
+    <a href="#/chat"><svg class="icon" aria-hidden="true"><use href="/icons.svg#chat"/></svg>Ask the AI agent</a>
+    <p>Support team</p>
+    <a href="#/inbox"><svg class="icon" aria-hidden="true"><use href="/icons.svg#inbox"/></svg>Inbox</a>
+    <a href="#/articles"><svg class="icon" aria-hidden="true"><use href="/icons.svg#article"/></svg>Articles</a>
+    <a href="#/reports"><svg class="icon" aria-hidden="true"><use href="/icons.svg#report"/></svg>Reports</a>
+    <p>AI quality</p>
+    <a href="#/lab"><svg class="icon" aria-hidden="true"><use href="/icons.svg#lab"/></svg>Test lab</a>
+    <a href="#/data"><svg class="icon" aria-hidden="true"><use href="/icons.svg#data"/></svg>SQL data</a>
+    <a href="#/case-study"><svg class="icon" aria-hidden="true"><use href="/icons.svg#book"/></svg>Case study</a>
+    <a class="code" href="https://github.com/luisroberto111/kindcounter" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="/icons.svg#code"/></svg>Code on GitHub</a>
   </nav>
 </header>
-<main id="main" tabindex="-1"></main>
-<footer>KindCounter and BillHazel are fictional. Sample data. Test results are not customer results.</footer>
+<div class="page">
+  <main id="main" tabindex="-1"></main>
+  <footer>KindCounter and BillHazel are fictional. Sample data. Test results are not customer results.</footer>
+</div>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

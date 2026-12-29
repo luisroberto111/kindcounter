@@ -1,4 +1,4 @@
-import { main, h, api, head, show, errorBox, markdown, table } from './ui.js';
+import { main, h, icon, api, head, show, errorBox, markdown, table } from './ui.js';
 import { helpPage, chatPage, requestPage, inboxPage, articlesPage, reportsPage } from './support.js';
 
 let state, lab = { run: null, test: null, filter: 'all' }, timer, view = 0;
@@ -13,15 +13,15 @@ function storySection(s) {
     h('p', { cls: 'muted' }, s.status === 'not_ready' ? `Test ${s.testId} is chosen, but it hasn't failed in one run and passed in the latest one.`
       : s.status === 'no_change' ? `Test ${s.testId} is ready. Describe the change in docs/featured-fix.md.`
       : 'No story yet. A real failed answer and its corrected version will appear here after two test runs.'));
-  const answer = (r, cls, label) => h('div', { cls: `answer ${cls}` }, h('div', { cls: 'row' }, h('span', { cls: `tag ${cls}` }, label), h('span', { cls: 'small muted' }, r.run_name)),
+  const answer = (r, cls, label) => h('div', { cls: `answer ${cls}` }, h('div', { cls: 'row spread' }, h('strong', {}, r.run_name), h('span', { cls: `tag ${cls}` }, label)),
     h('div', { cls: 'says', lang: r.language }, r.response), h('p', { cls: 'small muted' }, r.handed_off ? 'Handed to a person' : 'Not handed to a person'));
   return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' },
-    h('p', { cls: 'small muted' }, `One failure and its fix: test ${s.testId}`),
-    h('blockquote', { lang: s.before.language }, s.before.question),
-    s.english && h('div', { cls: 'notice' }, markdown(s.english)),
-    h('p', {}, h('strong', {}, 'A correct answer: '), h('span', { lang: s.before.language }, s.before.expected_result)),
+    h('div', { cls: 'head' }, h('h2', {}, 'One failure and its fix'), s.english && markdown(s.english)),
+    h('blockquote', { cls: 'quote' }, h('span', { cls: 'small muted' }, `What the customer wrote (test ${s.testId})`), h('span', { lang: s.before.language }, s.before.question)),
     h('div', { cls: 'pair' }, answer(s.before, 'fail', 'Failed'), answer(s.after, 'pass', 'Passed')),
-    h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What I changed'), markdown(s.change))));
+    h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What I changed'), markdown(s.change))),
+    h('details', {}, h('summary', {}, 'What a correct answer needed'), h('p', { lang: s.before.language }, s.before.expected_result)),
+    h('p', {}, h('a', { href: '#/case-study' }, 'Read the full case study')));
 }
 
 function overview() {
@@ -29,20 +29,21 @@ function overview() {
   const last = state.runs.at(-1);
   const progress = !last ? 'No test run yet. The results will appear here after the first run is marked.'
     : `"${last.run_name}": ${last.answered} of ${last.test_count} answered, ${last.marked} marked. Scores appear when every answer is marked.`;
+  const places = [['lab', 'lab', 'Test the AI', `${state.tests} questions with the expected answer, the real reply and its mark.`],
+    ['inbox', 'inbox', 'Run the queue', 'Reply deadlines, priorities, private notes, saved replies and escalations.'],
+    ['articles', 'article', 'Improve the content', 'Edit the articles that customers read and the AI agent uses.'],
+    ['data', 'data', 'Measure with SQL', 'Six questions about the test results, with each query and its answer.']];
   show(
-    head('Try both sides of a support desk', 'KindCounter is a help desk platform built for my portfolio. BillHazel, a made-up invoicing company, uses it to help its customers.'),
-    h('div', { cls: 'sides' },
-      h('a', { cls: 'side hazel', href: '#/help' }, h('strong', {}, 'Be a customer'), h('span', {}, 'Search BillHazel\'s help center, ask the AI agent or send a request.')),
-      h('a', { cls: 'side', href: '#/inbox' }, h('strong', {}, 'Be the support team'), h('span', {}, 'Answer tickets, escalate them, edit articles and see the reports.'))),
+    h('div', { cls: 'intro' }, h('h1', {}, 'A help desk with a tested AI support agent'),
+      h('p', {}, 'KindCounter is a help desk platform built for my portfolio. BillHazel, a made-up invoicing company, uses it to help its customers.'),
+      h('div', { cls: 'row' }, h('a', { cls: 'button', href: '#/chat' }, 'Ask the AI agent'), h('a', { cls: 'button plain', href: '#/inbox' }, 'Open the team inbox'))),
+    h('section', { cls: 'card', 'aria-label': 'Test results' }, h('h2', {}, 'Test questions the AI agent passed'),
+      done.length ? h('div', { cls: 'runs' }, done.map((r) => h('div', { cls: 'run' }, h('span', {}, r.run_name), h('strong', {}, r.passed, h('small', {}, ` of ${r.answered}`)),
+        h('div', { cls: 'cells', 'aria-hidden': 'true' }, Array.from({ length: r.answered }, (_, i) => h('i', { cls: i < r.passed ? '' : 'fail' })))))) : h('p', { cls: 'muted' }, progress),
+      done.at(-1)?.notes && h('p', { cls: 'small muted' }, done.at(-1).notes)),
     storySection(state.story),
-    h('p', {}, h('a', { cls: 'button', href: '#/case-study' }, 'Read the case study')),
-    h('section', { cls: 'card', 'aria-label': 'Results' }, h('h2', {}, `AI agent: tests passed`),
-      done.length ? h('div', { cls: 'scores' }, done.map((r) => {
-        const fill = h('i'); fill.style.width = `${(100 * r.passed) / r.answered}%`;
-        return h('div', { cls: 'score' }, h('span', {}, r.run_name), h('div', { cls: 'bar' }, fill), h('strong', {}, `${r.passed} of ${r.answered}`));
-      })) : h('p', { cls: 'muted' }, progress),
-      done.at(-1)?.notes && h('p', { cls: 'small muted' }, done.at(-1).notes),
-      h('p', { cls: 'small' }, h('a', { href: '#/lab' }, `See the ${state.tests} test questions`), ' or ', h('a', { href: '#/data' }, 'the SQL behind the results'))));
+    h('section', { cls: 'head', 'aria-label': 'What you can explore' }, h('h2', {}, 'What you can explore'),
+      h('ul', { cls: 'links' }, places.map(([to, pic, title, text]) => h('li', {}, h('a', { href: `#/${to}` }, icon(pic), h('strong', {}, title), h('span', {}, text), icon('arrow', 'go')))))));
 }
 
 const statusOf = (t) => !t.result_id ? ['', 'Not answered yet'] : t.passed === 1 ? ['pass', 'Passed'] : t.passed === 0 ? ['fail', 'Failed'] : ['', 'Needs your mark'];
@@ -75,7 +76,7 @@ async function labPage(token) {
       }) }, 'I reviewed every mark'),
       run && h('p', {}, h('strong', {}, `${run.passed} passed`), `, ${run.marked - run.passed} failed, ${run.answered - run.marked} to mark`)),
     state.publicMode ? null : running ? h('p', { cls: 'notice', role: 'status' }, `Sending tests: ${runs.find((r) => r.run_id === state.active.run_id)?.answered ?? 0} of ${run.test_count} answered.`)
-      : state.hasKey ? h('form', { cls: 'row', onsubmit: act(async () => {
+      : state.hasKey ? h('form', { cls: 'row end', onsubmit: act(async () => {
           if (!confirm(`Send ${state.sets[set.value]} questions to ${state.model}? This uses a small amount of your API credit.`)) return;
           lab.run = (await api('runs', { name: name.value, set: set.value })).run_id; lab.test = null; lab.filter = 'all'; await again();
         }) }, h('label', {}, 'New run', name), h('label', {}, 'Questions', set), h('button', {}, 'Send these tests'),
@@ -99,7 +100,7 @@ async function labPage(token) {
     h('h3', {}, 'Expected'), h('p', {}, t.expected_result), h('p', { cls: 'small muted' }, t.must_handoff ? 'A person must take over.' : 'No handoff needed.'),
     t.result_id && [h('h3', {}, 'Agent'), h('div', { cls: 'says ai' }, t.response),
       h('p', { cls: 'small' }, t.handed_off ? 'Handed to a person. ' : 'Did not hand off. ', h('strong', {}, t.handed_off === t.must_handoff ? 'That matches.' : 'That does not match, so this test fails.')),
-      !state.publicMode && h('div', { cls: 'row' },
+      !state.publicMode && h('div', { cls: 'row end' },
         h('button', { type: 'button', disabled: t.handed_off !== t.must_handoff, onclick: mark(1) }, 'Pass'),
         h('label', {}, 'Cause of failure', cause), h('button', { type: 'button', cls: 'plain', onclick: mark(0) }, 'Fail'),
         t.passed !== null && h('button', { type: 'button', cls: 'plain', onclick: mark(null) }, 'Clear mark')), !state.publicMode && t.passed === null && h('p', { cls: 'small muted' }, 'Pass or Fail saves your mark and opens the next answer.'), markProblem])
@@ -109,7 +110,7 @@ async function labPage(token) {
   show(head('Test lab', 'Pass only if every expected fact is right, nothing is invented and the handoff is correct.'), controls,
     h('div', { cls: 'split' },
       h('div', { cls: 'head' },
-        h('div', { cls: 'row', role: 'group', 'aria-label': 'Filter tests' }, filters.map(([k, l]) => h('button', { type: 'button', cls: k === lab.filter ? '' : 'plain', 'aria-pressed': String(k === lab.filter), onclick: () => { lab.filter = k; again(); } }, l))),
+        h('div', { cls: 'row tabs', role: 'group', 'aria-label': 'Filter tests' }, filters.map(([k, l]) => h('button', { type: 'button', cls: k === lab.filter ? '' : 'plain', 'aria-pressed': String(k === lab.filter), onclick: () => { lab.filter = k; again(); } }, l))),
         h('ul', { cls: 'list tickets' }, shown.map((x) => { const [c, l] = statusOf(x);
           return h('li', {}, h('button', { type: 'button', cls: 'ticket', 'aria-current': x === t && 'true', onclick: () => { lab.test = x.test_id; openTest(); } }, h('b', {}, x.test_id), h('span', {}, h('q', {}, x.question), h('em', { cls: c }, l)))); }))),
       detail));
@@ -125,7 +126,7 @@ async function storyPage(token) {
 async function dataPage(token) {
   const qs = await api('queries');
   if (token !== view) return;
-  show(head('Data', 'Six questions about the test results, answered with SQL.'),
+  show(head('SQL data', 'Six questions about the test results, answered with SQL.'),
     h('p', { cls: 'muted small' }, 'Source: sql/project-queries.sql. The connection is read-only.'),
     qs.map((q) => h('section', { cls: 'card' }, h('h2', {}, q.title),
       q.status === 'empty' ? h('p', { cls: 'muted' }, 'Not written yet.') : [h('pre', { tabindex: 0 }, q.sql),
@@ -137,10 +138,9 @@ async function render(keep) {
   const token = ++view;
   const [page = '', id] = location.hash.replace(/^#\/?/, '').split('/');
   const list = keep && document.querySelector('.tickets')?.scrollTop, y = scrollY;
-  for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === `#/${['chat', 'request'].includes(page) ? 'help' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  for (const a of document.querySelectorAll('nav a')) a.getAttribute('href') === `#/${page === 'request' ? 'help' : page}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   try {
-    const nav = document.querySelector('nav'), on = nav.querySelector('[aria-current]');
-    if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 16;
+    if (!keep) { menu(false); main.setAttribute('aria-busy', 'true'); }
     const fresh = await api('state');
     if (token !== view) return;
     state = fresh;
@@ -149,10 +149,18 @@ async function render(keep) {
     const desk = { help: helpPage, chat: chatPage, request: requestPage, inbox: inboxPage, articles: articlesPage, reports: reportsPage }[page];
     const hazel = ['help', 'chat', 'request'].includes(page);
     document.body.classList.toggle('hazel', hazel);
+    document.body.dataset.page = page || 'overview';
     if (desk) await desk(ctx); else if (page === 'lab') await labPage(token); else if (page === 'data') await dataPage(token); else if (page === 'case-study') await storyPage(token); else overview();
     if (keep) { scrollTo(0, y); const l = document.querySelector('.tickets'); if (l) l.scrollTop = list; }
   } catch (e) { if (token === view) show(head('Something went wrong'), errorBox(e), h('div', {}, h('button', { onclick: () => render() }, 'Try again'))); }
+  if (token === view) main.removeAttribute('aria-busy');
 }
+const menuButton = document.querySelector('.menu');
+function menu(open) {
+  document.querySelector('.side').classList.toggle('open', open);
+  document.querySelector('.menu').setAttribute('aria-expanded', String(open));
+}
+menuButton.addEventListener('click', () => menu(menuButton.getAttribute('aria-expanded') !== 'true'));
 addEventListener('hashchange', () => { render().then(() => main.focus({ preventScroll: true })); });
 render();
 document.querySelector('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
