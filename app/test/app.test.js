@@ -21,7 +21,7 @@ test('project content is complete', () => {
   const t = loadTests();
   assert.ok(t.length >= 20);
   assert.ok(t.filter((x) => x.language === 'es').length >= 6);
-  assert.deepEqual([loadQueries().length, loadQueries('support-queries.sql').length], [5, 4]);
+  assert.deepEqual([loadQueries().length, loadQueries('support-queries.sql').length], [5, 8]);
   assert.ok(loadQueries().every((q) => /SELECT/.test(q.sql)));
   assert.match(loadCaseStudy().title, /18 of 20/);
 });

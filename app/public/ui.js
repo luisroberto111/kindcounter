@@ -55,7 +55,7 @@ export function markdown(text) {
 }
 export const table = (cols, rows) => h('div', { cls: 'scroll', tabindex: 0 }, h('table', {},
   h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, inline(String(c)))))),
-  h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c == null ? 'NULL' : inline(String(c)))))))));
+  h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c instanceof Node ? c : c == null ? 'NULL' : inline(String(c)))))))));
 
 // Report parts. Each chart keeps the query that produced it one click away.
 export const fact = (label, value, text, alert) => h('div', { cls: `card fact ${alert ? 'alert' : ''}` }, h('dt', {}, label), h('dd', {}, h('strong', {}, value), h('span', { cls: 'small muted' }, text)));
@@ -68,3 +68,8 @@ export const bars = (list) => h('div', { cls: 'scores' }, list.map(([label, part
 export const chart = (title, text, q, body) => h('section', { cls: 'card chart' }, h('div', { cls: 'head' }, h('h2', {}, title), text && h('p', { cls: 'small' }, text)),
   q.status === 'ok' ? body : errorBox(q.error || 'This query is empty.'),
   h('details', { cls: 'sql' }, h('summary', {}, 'View SQL'), h('pre', { tabindex: 0 }, q.sql), q.rows?.length ? table(q.columns, q.rows) : h('p', { cls: 'small muted' }, 'No rows match right now.')));
+// columns: [label, value, text] for each week
+export const columns = (list) => { const top = Math.max(1, ...list.map((x) => x[1])); return h('div', { cls: 'scroll', tabindex: 0 }, h('div', { cls: 'columns' }, list.map(([label, value, text]) => {
+  const fill = h('i'); fill.style.height = `${(130 * value) / top}px`;
+  return h('div', {}, h('strong', {}, text ?? value), fill, h('span', { cls: 'small muted' }, label));
+}))); };

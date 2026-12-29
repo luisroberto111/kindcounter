@@ -2,6 +2,8 @@
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ROOT } from './content.js';
+import { fillSampleData, TAGS } from './sample-data.js';
+export { TAGS };
 
 // Topic -> priority and team. Keep this in step with section 4 of the company file.
 export const TOPICS = {
@@ -24,8 +26,16 @@ export const SAVED_REPLIES = [
 ];
 
 const SCHEMA = `
+CREATE TABLE customers (
+  customer_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, business TEXT NOT NULL, email TEXT NOT NULL,
+  country TEXT NOT NULL, plan TEXT NOT NULL CHECK (plan IN ('Free','Solo','Studio')), joined_on TEXT NOT NULL
+);
+CREATE TABLE payments (
+  payment_id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(customer_id),
+  paid_on TEXT NOT NULL, amount REAL NOT NULL, status TEXT NOT NULL CHECK (status IN ('paid','failed','refunded'))
+);
 CREATE TABLE tickets (
-  ticket_id INTEGER PRIMARY KEY, subject TEXT NOT NULL, customer TEXT NOT NULL,
+  ticket_id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(customer_id), subject TEXT NOT NULL, customer TEXT NOT NULL,
   topic TEXT NOT NULL, priority TEXT NOT NULL, team TEXT NOT NULL, assignee TEXT,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','waiting','solved')),
   source TEXT NOT NULL CHECK (source IN ('ai','form')), summary TEXT,
@@ -36,6 +46,9 @@ CREATE TABLE messages (
   kind TEXT NOT NULL CHECK (kind IN ('customer','ai','reply','note','event')),
   author TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE ticket_tags (ticket_id INTEGER NOT NULL REFERENCES tickets(ticket_id), tag TEXT NOT NULL, PRIMARY KEY (ticket_id, tag));
+CREATE TABLE ratings (ticket_id INTEGER PRIMARY KEY REFERENCES tickets(ticket_id), score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5), rated_at TEXT NOT NULL);
+CREATE INDEX messages_ticket ON messages (ticket_id);
 CREATE TABLE chats (chat_id TEXT PRIMARY KEY, started_at TEXT NOT NULL, ticket_id INTEGER REFERENCES tickets(ticket_id));`;
 
 const HOUR = 3_600_000;
@@ -56,14 +69,16 @@ const dueFor = (created, priority) => iso(addWorkingHours(created, REPLY_HOURS[p
 const check = (ok, message) => { if (!ok) throw new RangeError(message); };
 const text = (s, max, what) => { check(typeof s === 'string' && s.trim(), `Write ${what} first.`); check(s.length <= max, `Keep it under ${max} characters.`); return s.trim(); };
 
+const TABLES = ['chats', 'ratings', 'ticket_tags', 'messages', 'tickets', 'payments', 'customers'];
 export function openStore(file = process.env.KC_SUPPORT_DB || path.join(ROOT, 'sql', 'support.db')) {
   const db = new DatabaseSync(file);
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'tickets'").get()) { db.exec(SCHEMA); seed(db); }
+  // This file only holds sample data, so an older design is replaced.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'customers'").get()) resetStore(db);
   return db;
 }
 export function resetStore(db) {
-  db.exec('DROP TABLE chats; DROP TABLE messages; DROP TABLE tickets;' + SCHEMA);
-  seed(db);
+  db.exec(TABLES.map((t) => `DROP TABLE IF EXISTS ${t};`).join('') + SCHEMA);
+  fillSampleData(db, { TOPICS, TEAMS, REPLY_HOURS, addWorkingHours });
 }
 
 const addMessage = (db, id, kind, author, body, at) => db.prepare('INSERT INTO messages (ticket_id, kind, author, body, created_at) VALUES (?,?,?,?,?)').run(id, kind, author, body, iso(at));
@@ -72,27 +87,80 @@ const row = (db, id) => { const t = db.prepare('SELECT * FROM tickets WHERE tick
 export function createTicket(db, { customer = CUSTOMER, topic, source, summary = null, messages, subject }, now = Date.now()) {
   check(Object.hasOwn(TOPICS, topic), 'Choose a topic.');
   check(messages?.length, 'Write a message first.');
-  check(db.prepare('SELECT COUNT(*) n FROM tickets').get().n < 300, 'This demo is full. Reset the sample tickets first.');
+  check(db.prepare('SELECT COUNT(*) n FROM tickets').get().n < 700, 'This demo is full. Reset the sample tickets first.');
   const { priority, team } = TOPICS[topic];
   const first = (subject || messages.find((m) => m.kind === 'customer').body).replace(/\s+/g, ' ');
-  const id = Number(db.prepare('INSERT INTO tickets (ticket_id, subject, customer, topic, priority, team, source, summary, created_at, reply_due) VALUES ((SELECT COALESCE(MAX(ticket_id), 1000) + 1 FROM tickets),?,?,?,?,?,?,?,?,?)')
-    .run(first.length > 80 ? first.slice(0, 77) + '...' : first, customer, topic, priority, team, source, summary, iso(now), dueFor(now, priority)).lastInsertRowid);
+  const { customer_id } = db.prepare('SELECT customer_id FROM customers WHERE name = ?').get(customer);
+  const id = Number(db.prepare('INSERT INTO tickets (ticket_id, customer_id, subject, customer, topic, priority, team, source, summary, created_at, reply_due) VALUES ((SELECT COALESCE(MAX(ticket_id), 1000) + 1 FROM tickets),?,?,?,?,?,?,?,?,?,?)')
+    .run(customer_id, first.length > 80 ? first.slice(0, 77) + '...' : first, customer, topic, priority, team, source, summary, iso(now), dueFor(now, priority)).lastInsertRowid);
   for (const m of messages) addMessage(db, id, m.kind, m.kind === 'ai' ? 'AI agent' : customer, m.body, now);
   addMessage(db, id, 'event', 'KindCounter', `Sent to ${team} as ${priority} because the topic is "${TOPICS[topic].label}".`, now);
   return id;
 }
 
 export const listTickets = (db) => db.prepare(`SELECT *, (first_reply_at IS NULL AND status <> 'solved') AS needs_first_reply FROM tickets
-  ORDER BY status = 'solved', status = 'waiting', first_reply_at IS NOT NULL, reply_due`).all();
+  ORDER BY status = 'solved', status = 'waiting', first_reply_at IS NOT NULL,
+    CASE WHEN status = 'solved' THEN -julianday(created_at) ELSE julianday(reply_due) END`).all();
+
+// Search ignores capitals and accents: "suarez" finds "Suárez".
+const flat = (x) => String(x).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const matches = (q, ...fields) => { const all = flat(fields.join(' ')); return flat(q || '').split(/\s+/).every((w) => all.includes(w.replace(/^#/, ''))); };
+const VIEWS = { open: (t) => t.status === 'open', waiting: (t) => t.status === 'waiting', solved: (t) => t.status === 'solved', escalated: (t) => t.escalated_at, all: () => true };
+export function searchTickets(db, { view = 'open', q, team, priority, topic, tag, limit } = {}) {
+  check(Object.hasOwn(VIEWS, view), 'That view does not exist.');
+  const tags = Map.groupBy(db.prepare('SELECT ticket_id, tag FROM ticket_tags').all(), (x) => x.ticket_id);
+  const found = listTickets(db).map((t) => ({ ...t, tags: (tags.get(t.ticket_id) || []).map((x) => x.tag) }))
+    .filter((t) => (!team || t.team === team) && (!priority || t.priority === priority) && (!topic || t.topic === topic) && (!tag || t.tags.includes(tag)) && matches(q, t.ticket_id, t.subject, t.customer, t.tags.join(' ')));
+  const rows = found.filter(VIEWS[view]);
+  return { counts: Object.fromEntries(Object.entries(VIEWS).map(([k, f]) => [k, found.filter(f).length])), total: rows.length,
+    rows: rows.slice(0, Math.min(Number(limit) || 40, 700)).map(({ ticket_id, subject, customer, team: tm, priority: p, status, first_reply_at, reply_due }) => ({ ticket_id, subject, customer, team: tm, priority: p, status, first_reply_at, reply_due })) };
+}
+
+// A payment is a duplicate when the same customer already paid the same amount on the same day.
+const DUPLICATE = `p.status = 'paid' AND EXISTS (SELECT 1 FROM payments o WHERE o.customer_id = p.customer_id AND o.payment_id < p.payment_id
+  AND o.status = 'paid' AND o.amount = p.amount AND date(o.paid_on) = date(p.paid_on))`;
+export function getCustomer(db, id) {
+  const c = db.prepare('SELECT * FROM customers WHERE customer_id = ?').get(Number(id) || 0);
+  check(c, 'That customer does not exist.');
+  return { ...c, payments: db.prepare(`SELECT p.*, (${DUPLICATE}) AS duplicate FROM payments p WHERE customer_id = ? ORDER BY paid_on DESC, payment_id DESC`).all(c.customer_id),
+    tickets: db.prepare('SELECT t.ticket_id, t.subject, t.status, t.team, t.created_at, r.score FROM tickets t LEFT JOIN ratings r USING (ticket_id) WHERE t.customer_id = ? ORDER BY t.created_at DESC').all(c.customer_id) };
+}
+export function listCustomers(db, { q, plan } = {}) {
+  const rows = db.prepare(`SELECT c.*, COUNT(t.ticket_id) AS tickets, SUM(t.status = 'open') AS open, MAX(t.created_at) AS last_ticket, ROUND(AVG(r.score), 1) AS rating
+    FROM customers c LEFT JOIN tickets t USING (customer_id) LEFT JOIN ratings r USING (ticket_id) GROUP BY c.customer_id ORDER BY last_ticket DESC`).all();
+  return rows.filter((c) => (!plan || c.plan === plan) && matches(q, c.name, c.business, c.email, c.country));
+}
+// BillHazel's rule: a charge made by mistake is always refunded in full. Other refunds aren't offered here.
+export function refundDuplicate(db, id, ticketId, now = Date.now()) {
+  const p = db.prepare(`SELECT p.* FROM payments p WHERE p.payment_id = ? AND ${DUPLICATE}`).get(Number(id) || 0);
+  check(p, 'Only a duplicate payment can be refunded here.');
+  const t = ticketId ? row(db, ticketId) : null;
+  check(!t || t.customer_id === p.customer_id, 'That ticket belongs to another customer.');
+  db.prepare("UPDATE payments SET status = 'refunded' WHERE payment_id = ?").run(p.payment_id);
+  if (t) addMessage(db, t.ticket_id, 'event', 'You', `Refunded the duplicate payment of $${p.amount} from ${p.paid_on.slice(0, 10)}.`, now);
+}
+export function setTag(db, id, tag, on) {
+  const t = row(db, id);
+  check(TAGS.includes(tag), 'Choose a tag from the list.');
+  db.prepare(on ? 'INSERT OR IGNORE INTO ticket_tags (ticket_id, tag) VALUES (?,?)' : 'DELETE FROM ticket_tags WHERE ticket_id = ? AND tag = ?').run(t.ticket_id, tag);
+}
+export function rateTicket(db, id, score, now = Date.now()) {
+  const t = row(db, id);
+  check(t.customer === CUSTOMER, 'That request does not exist.');
+  check(t.status === 'solved', 'You can rate a request after it is solved.');
+  check(Number.isInteger(score) && score >= 1 && score <= 5, 'Choose a score from 1 to 5.');
+  db.prepare('INSERT OR REPLACE INTO ratings (ticket_id, score, rated_at) VALUES (?,?,?)').run(t.ticket_id, score, iso(now));
+}
 
 // The customer never receives private notes, internal events or the summary.
 export function getTicket(db, id, asCustomer = false) {
   const t = row(db, id);
   const messages = db.prepare('SELECT * FROM messages WHERE ticket_id = ? ORDER BY message_id').all(t.ticket_id);
-  if (!asCustomer) return { ...t, messages };
+  const rating = db.prepare('SELECT score FROM ratings WHERE ticket_id = ?').get(t.ticket_id)?.score ?? null;
+  if (!asCustomer) return { ...t, rating, messages, tags: db.prepare('SELECT tag FROM ticket_tags WHERE ticket_id = ? ORDER BY tag').all(t.ticket_id).map((x) => x.tag), person: getCustomer(db, t.customer_id) };
   check(t.customer === CUSTOMER, 'That request does not exist.');
   const { ticket_id, subject, status, created_at, reply_due, first_reply_at } = t;
-  return { ticket_id, subject, status, created_at, reply_due, first_reply_at, messages: messages.filter((m) => !['note', 'event'].includes(m.kind)) };
+  return { ticket_id, subject, status, created_at, reply_due, first_reply_at, rating, messages: messages.filter((m) => !['note', 'event'].includes(m.kind)).map((m) => (m.kind === 'reply' ? { ...m, author: 'BillHazel support' } : m)) };
 }
 
 export function addReply(db, id, { as, body }, now = Date.now()) {
@@ -141,32 +209,7 @@ export function report(db, now = Date.now()) {
     escalated: n((t) => t.escalated_at), replied: waits.length,
     onTime: n((t) => t.first_reply_at && t.first_reply_at <= t.reply_due),
     medianMinutes: waits.length ? Math.round(waits.length % 2 ? waits[mid] : (waits[mid - 1] + waits[mid]) / 2) : null,
+    ratings: db.prepare('SELECT COUNT(*) AS count, ROUND(AVG(score), 1) AS average FROM ratings').get(),
     chats: db.prepare('SELECT COUNT(*) total, COUNT(ticket_id) tickets FROM chats').get(),
   };
-}
-
-// Invented tickets so the inbox isn't empty. None of them says it came from the AI, because it didn't answer them.
-function seed(db, now = Date.now()) {
-  const M = 60000;
-  // [hours ago, customer, topic, subject, message, [[minutes later, kind, body], ...], final status]
-  const list = [
-    [0.4, 'Tomás Vidal', 'security', 'My bank account on the invoice is wrong', 'The bank details on my last two invoices are not mine and I never changed them. One client is about to pay today.', [], 'open'],
-    [1.2, 'Grace Lindqvist', 'billing', 'Charged twice this month', 'I see two charges of $9 from BillHazel on the same day. Can you check?', [], 'open'],
-    [2.5, 'Kofi Mensah', 'bug', 'Invoice bounced twice, address is correct', 'I checked the address with my client by phone. It has bounced two times now.', [[35, 'reply', 'Thanks for checking the address. Could you send me the invoice number so I can look at the bounce message?'], [70, 'customer', 'Sure, it is invoice 2043.']], 'open'],
-    [5, 'Lucía Paredes', 'question', '¿Puedo poner dos impuestos en una factura?', 'Hola, necesito agregar dos impuestos distintos en la misma factura. No lo encontré en la ayuda.', [], 'open'],
-    [26, 'Noah Becker', 'account', 'Our owner left the company', 'The account owner no longer works here. I need to become the owner to change our plan.', [[50, 'reply', 'I can help with that. First we need to confirm who you are. Can you write to us from the company email address on the account?']], 'waiting'],
-    [30, 'Amara Okafor', 'bug', 'Reminders went out for a paid invoice', 'My client got a reminder yesterday, but I marked the invoice as paid last week.', [[90, 'note', 'Reproduced on a test account: the reminder was already queued when the invoice was marked as paid.'], [95, 'reply', 'You are right, and I am sorry about that. I could reproduce it and passed it to our technical team. I will write here when it is fixed.']], 'waiting'],
-    [50, 'Jonas Weber', 'billing', 'Refund for last month', 'I forgot to cancel and did not use BillHazel last month. Can I get the money back?', [[120, 'reply', 'I checked your account. Because this is not your first paid month, our rule does not allow a refund. I cancelled the next payment as you asked, and you keep Solo until your billing month ends.'], [180, 'customer', 'Not what I hoped for, but thanks for the clear answer.']], 'solved'],
-    [54, 'Camila Suárez', 'bug', 'No me llega el correo de contraseña', 'Pedí el correo tres veces y ya revisé spam.', [[40, 'reply', 'Ya hiciste los pasos correctos. Tu proveedor estaba bloqueando nuestro correo. Lo desbloqueamos, ¿puedes pedirlo una vez más?'], [65, 'customer', '¡Ahora sí llegó! Gracias.']], 'solved'],
-    [74, 'Ravi Menon', 'question', 'Can I change the reminder days?', 'I want reminders 5 days before the due date and not 3.', [[200, 'reply', 'The days are fixed for now: 3 days before, the due date and 7 days after. You can change the message. I have shared your request with the product team.']], 'solved'],
-    [98, 'Elena Petrova', 'billing', 'Charged after cancelling', 'I cancelled on the 2nd and was charged on the 5th.', [[75, 'reply', 'I checked and the charge was our mistake. A teammate approved a full refund of $19 today.'], [130, 'customer', 'Thank you for the quick help.']], 'solved'],
-  ];
-  for (const [ago, customer, topic, subject, message, thread, status] of list.reverse()) {
-    const at = now - ago * HOUR;
-    const id = createTicket(db, { customer, topic, subject, source: 'form', messages: [{ kind: 'customer', body: message }] }, at);
-    const person = TEAMS[TOPICS[topic].team], replies = thread.filter((m) => m[1] === 'reply');
-    for (const [min, kind, body] of thread) addMessage(db, id, kind, kind === 'customer' ? customer : person, body, at + min * M);
-    db.prepare('UPDATE tickets SET status = ?, assignee = ?, first_reply_at = ?, solved_at = ? WHERE ticket_id = ?')
-      .run(status, thread.length ? person : null, replies.length ? iso(at + replies[0][0] * M) : null, status === 'solved' ? iso(at + thread.at(-1)[0] * M) : null, id);
-  }
 }

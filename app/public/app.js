@@ -1,5 +1,5 @@
 import { main, h, icon, api, head, show, errorBox, markdown, fact, bars, chart, rowsOf } from './ui.js';
-import { helpPage, chatPage, requestPage, inboxPage, articlesPage, reportsPage } from './support.js';
+import { helpPage, chatPage, requestPage, inboxPage, customersPage, articlesPage, reportsPage } from './support.js';
 
 let state, lab = { run: null, test: null, filter: 'all' }, timer, view = 0;
 
@@ -38,9 +38,10 @@ function overview() {
   const progress = !last ? 'No test run yet. The results will appear here after the first run is marked.'
     : `"${last.run_name}": ${last.answered} of ${last.test_count} answered, ${last.marked} marked. Scores appear when every answer is marked.`;
   const places = [['lab', 'lab', 'AI testing', `${state.tests} questions with the expected answer, the real reply and its mark.`],
-    ['inbox', 'inbox', 'Inbox', 'Reply deadlines, priorities, private notes, saved replies and escalations.'],
+    ['inbox', 'inbox', 'Inbox', '400 sample tickets with deadlines, tags, private notes, saved replies and escalations.'],
+    ['customers', 'people', 'Customers', '120 invented customers with their plan, payments, tickets and ratings.'],
     ['articles', 'article', 'Articles', 'Edit the articles that customers read and the AI agent uses.'],
-    ['reports', 'report', 'Reports', 'Topics, team workload, late tickets and reply times, each with its SQL query.'],
+    ['reports', 'report', 'Reports', 'Late tickets, double charges, repeat problems and reply times, each with its SQL query.'],
     ['performance', 'data', 'AI performance', 'Pass rates, causes of failure and handoffs, each with its SQL query.']];
   show(
     h('div', { cls: 'intro' }, h('h1', {}, 'A help desk with a tested AI support agent'),
@@ -168,7 +169,7 @@ async function render(keep) {
     state = fresh;
     if (!keep) scrollTo(0, 0);
     const ctx = { state, id, live: () => token === view, again: () => render(true) };
-    const desk = { help: helpPage, chat: chatPage, request: requestPage, inbox: inboxPage, articles: articlesPage, reports: reportsPage }[page];
+    const desk = { help: helpPage, chat: chatPage, request: requestPage, inbox: inboxPage, customers: customersPage, articles: articlesPage, reports: reportsPage }[page];
     const hazel = ['help', 'chat', 'request'].includes(page);
     document.body.classList.toggle('hazel', hazel);
     document.body.dataset.page = page || 'overview';

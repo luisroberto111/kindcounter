@@ -42,7 +42,7 @@ function sessionOf(req, res) {
   for (const [k, s] of sandboxes) if (now - s.at > 7_200_000) { s.db.close(); sandboxes.delete(k); }
   let s = sandboxes.get(id);
   if (!s) {
-    if (sandboxes.size >= 200) { const [k, old] = sandboxes.entries().next().value; old.db.close(); sandboxes.delete(k); }
+    if (sandboxes.size >= 150) { const [k, old] = sandboxes.entries().next().value; old.db.close(); sandboxes.delete(k); }
     const key = crypto.randomUUID(), articles = loadArticles(true);
     s = { db: desk.openStore(':memory:'), articles, all: () => s.articles, save: (a) => putArticle(s.articles, a) };
     sandboxes.set(key, s);
@@ -122,7 +122,7 @@ const needIdle = () => need(!active || active.done, 'A run is already in progres
 const needKey = () => need(hasKey(), 'Add an API key to the .env file first.');
 const start = (run) => { active = { run_id: run.run_id, done: false, error: null }; sendTests(run); return { run_id: run.run_id }; };
 
-const DESK = { topics: Object.fromEntries(Object.entries(desk.TOPICS).map(([k, v]) => [k, v.label])), teams: Object.keys(desk.TEAMS), agents: desk.AGENTS, savedReplies: desk.SAVED_REPLIES, customer: desk.CUSTOMER };
+const DESK = { topics: Object.fromEntries(Object.entries(desk.TOPICS).map(([k, v]) => [k, v.label])), teams: Object.keys(desk.TEAMS), agents: desk.AGENTS, savedReplies: desk.SAVED_REPLIES, customer: desk.CUSTOMER, tags: desk.TAGS };
 
 const routes = {
   'GET /api/state': (_, __, s) => {
@@ -135,7 +135,9 @@ const routes = {
   'GET /api/case-study': () => loadCaseStudy(),
   'GET /api/queries': () => runQueries(loadQueries()),
   'POST /api/chat': chat,
-  'GET /api/tickets': (_, __, s) => desk.listTickets(s.db),
+  'GET /api/tickets': (_, url, s) => desk.searchTickets(s.db, Object.fromEntries(url.searchParams)),
+  'GET /api/customers': (_, url, s) => desk.listCustomers(s.db, Object.fromEntries(url.searchParams)),
+  'GET /api/customer': (_, url, s) => desk.getCustomer(s.db, url.searchParams.get('id')),
   'GET /api/ticket': (_, url, s) => desk.getTicket(s.db, url.searchParams.get('id'), url.searchParams.get('as') === 'customer'),
   'GET /api/report': (_, __, s) => ({ ...desk.report(s.db), queries: runQueriesOn(s.db, loadQueries('support-queries.sql')) }),
   'GET /api/articles': (_, __, s) => s.all(),
@@ -152,6 +154,9 @@ const routes = {
   'POST /api/ticket/reply': async (req, _, s) => { const b = await body(req); desk.addReply(s.db, b.id, b); return { ok: true }; },
   'POST /api/ticket/update': async (req, _, s) => { const { id, ...changes } = await body(req); desk.updateTicket(s.db, id, changes); return { ok: true }; },
   'POST /api/ticket/escalate': async (req, _, s) => { const b = await body(req); desk.escalate(s.db, b.id, b); return { ok: true }; },
+  'POST /api/ticket/tag': async (req, _, s) => { const b = await body(req); desk.setTag(s.db, b.id, b.tag, Boolean(b.on)); return { ok: true }; },
+  'POST /api/ticket/rate': async (req, _, s) => { const b = await body(req); desk.rateTicket(s.db, b.id, b.score); return { ok: true }; },
+  'POST /api/payment/refund': async (req, _, s) => { const b = await body(req); desk.refundDuplicate(s.db, b.id, b.ticket); return { ok: true }; },
   'POST /api/tickets/reset': (_, __, s) => { desk.resetStore(s.db); return { ok: true }; },
   'POST /api/articles': async (req, _, s) => { const a = s.save(await body(req)); return { slug: a.slug }; },
   'POST /api/runs': async (req) => {
