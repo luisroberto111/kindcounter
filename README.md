@@ -40,6 +40,8 @@ The AI agent uses the Claude API. It returns the reply together with the topic, 
 
 **Limits in the public version:** a daily AI budget, 15 messages per visitor per day, 10 per conversation and 500 characters per message. Visitors can't run or mark tests.
 
+The [case study](docs/case-study.md) lists the main decisions, what each one costs and what is missing before real customers could use it.
+
 ## Run it on your computer
 You need Node.js 24.
 

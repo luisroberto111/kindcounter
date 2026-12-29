@@ -13,18 +13,23 @@ An AI agent can sound right and still handle a customer badly. I wanted to show 
 BillHazel is a fictional invoicing company. Its customers use KindCounter, a fictional help desk, to search help articles, ask an AI agent or reach a person.
 
 ## What it does
-- **For customers:** a help center, an AI agent in English and Spanish, and requests to a person.
-- **For the support team:** an inbox with search, tags, deadlines, private notes, saved replies and escalations, 120 invented customer profiles with payments and past tickets, an article editor and reports built with SQL.
-- **For quality:** a testing page that sends questions to the AI and stores every answer in a database, and a performance report built with SQL.
-
-When the AI passes a case to a person, it creates the ticket with a summary, so the customer doesn't have to repeat anything.
+Customers can search a help center, ask an AI agent in English or Spanish, or write to a person. The support team works in an inbox where each ticket shows the customer's plan, payments and earlier tickets. When the AI passes a case on, it writes the ticket and a summary, so nobody asks the customer to start again.
 
 ![The inbox: a customer charged twice, with the duplicate payment next to the conversation](../app/public/img/inbox.jpg)
 
 ## Example: one complaint, four customers
 One customer writes that they were charged twice. The team sees the duplicate payment next to the ticket and refunds it. A SQL query then finds three more customers with the same problem. Two of them haven't written yet, so the team can fix it before they notice.
 
-![Reports: late tickets and the customers who were charged twice](../app/public/img/reports.jpg)
+![Reports: what to do first, late tickets and the customers who were charged twice](../app/public/img/reports.jpg)
+
+## Decisions and what they cost
+| Decision | Why | What it costs |
+|---|---|---|
+| The AI never approves a refund | It can't see the account, and a wrong "yes" costs money and trust | A person handles every refund, even the obvious ones |
+| The AI answers only from the help articles | A confident wrong answer is worse than "I don't know" | More cases reach a person when an article is missing |
+| Reply deadlines count working hours only | A ticket sent on Friday night isn't late on Saturday | Customers still wait the weekend, so the average wait is shown too |
+| Two charges count as a duplicate if the customer, amount and day match | Each BillHazel customer pays once a month, so a second charge is a mistake | A pair charged around midnight would be missed |
+| A test passes or fails, with no half points | Half points hide the mistakes that matter | One missing fact fails an answer that is mostly good |
 
 ## How the agent was tested
 The 20 questions and their correct answers were written before the first run. They include clear, vague and angry messages, topics BillHazel doesn't offer, and cases that need a person.
@@ -54,6 +59,12 @@ The same 20 questions were sent again. Both failures were fixed and nothing got 
 - Each question was sent once per run. An AI can answer differently the next time.
 - Claude, the same AI family as the agent, proposed the marks. I reviewed them afterwards, so the first opinion was still the AI's.
 - The questions are invented. Real customers are less predictable.
+
+## Before real customers could use it
+- Logins, so customers see only their own data and each teammate has their own permissions.
+- Real email, with a way to handle replies and spam.
+- A larger set of questions, taken from real tickets with the personal details removed.
+- A person reading a sample of AI answers every week, because a test set doesn't show new problems.
 
 ## What comes next
 - Add harder questions in Spanish.

@@ -29,10 +29,6 @@ function storySection(s) {
   return box;
 }
 
-const CREDITS = [
-  ['My part', ['Chose the idea: a help desk and a made-up invoicing company that uses it', 'Decided how it should work, with a live AI chat and one real failure shown openly', 'Approved the test questions before the first run', 'Reviewed every mark in the three test runs', 'Set the spending limit and published the site']],
-  ['Claude, an AI assistant', ['Wrote the code, the design and the SQL queries', 'Drafted the help articles, the agent\'s instructions and the test questions', 'Proposed the marks and the fixes', 'Wrote the first version of the case study']]];
-
 // Add a link here and its button appears in "About me".
 const CONTACT = { linkedin: '', email: '' };
 const aboutSection = () => h('section', { cls: 'card about-me', id: 'about', tabindex: -1, 'aria-label': 'About me' }, h('h2', {}, 'About me'),
@@ -63,10 +59,11 @@ function overview() {
     h('section', { cls: 'card', 'aria-label': 'Test results' }, h('h2', {}, 'Test questions the AI agent passed'),
       done.length ? h('div', { cls: 'runs' }, done.map((r) => h('div', { cls: 'run' }, h('span', {}, r.run_name), h('strong', {}, r.passed, h('small', {}, ` of ${r.answered}`)),
         h('div', { cls: 'cells', 'aria-hidden': 'true' }, Array.from({ length: r.answered }, (_, i) => h('i', { cls: i < r.passed ? '' : 'fail' })))))) : h('p', { cls: 'muted' }, progress),
-      done.at(-1)?.notes && h('p', { cls: 'small muted' }, done.at(-1).notes)),
+      done.at(-1)?.notes && h('p', { cls: 'small muted' }, `This is a small test: each question was sent once per run, and the fixes were written after seeing the first answers. ${done.at(-1).notes}`)),
     storySection(state.story),
-    h('section', { cls: 'card', 'aria-label': 'What I did' }, h('h2', {}, 'What I did, and what the AI did'),
-      h('div', { cls: 'pair' }, CREDITS.map(([who, items]) => h('div', {}, h('h3', {}, who), h('ul', { cls: 'plainlist' }, items.map((x) => h('li', {}, x))))))),
+    h('section', { cls: 'card', 'aria-label': 'How it was made' }, h('h2', {}, 'How it was made'),
+      h('p', {}, h('strong', {}, 'I '), 'chose the product and the company, decided how it should work, approved the test questions, reviewed every mark and published it. ', h('strong', {}, 'Claude, an AI assistant, '), 'wrote the code, the SQL and the first drafts of the texts, and proposed the marks and the fixes.'),
+      h('p', {}, h('a', { href: '#/case-study' }, 'Read the decisions, their cost and what is still missing'))),
     h('section', { cls: 'head', 'aria-label': 'What you can explore' }, h('h2', {}, 'What you can explore'),
       h('ul', { cls: 'links' }, places.map(([to, pic, title, text]) => h('li', {}, h('a', { href: `#/${to}` }, icon(pic), h('strong', {}, title), h('span', {}, text), icon('arrow', 'go')))))));
 }

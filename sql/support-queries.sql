@@ -1,11 +1,13 @@
 -- Fictional company. Sample data.
 -- These queries feed the "Reports" page. They read the invented customers, payments, tickets and ratings.
 
--- 1. Which topics bring the most tickets?
-SELECT topic, COUNT(*) AS tickets
-FROM tickets
-GROUP BY topic
-ORDER BY tickets DESC, topic;
+-- 1. Which problems bring the most tickets, and how do customers rate the help?
+-- LEFT JOIN keeps the tickets without a rating. A normal JOIN would drop them and the count would be too low.
+SELECT ticket_tags.tag, COUNT(*) AS tickets, ROUND(AVG(ratings.score), 1) AS average_rating
+FROM ticket_tags
+LEFT JOIN ratings ON ratings.ticket_id = ticket_tags.ticket_id
+GROUP BY ticket_tags.tag
+ORDER BY tickets DESC, ticket_tags.tag;
 
 -- 2. Which team has the most open work?
 -- Open tickets need the team. Waiting tickets need the customer.
@@ -43,6 +45,7 @@ ORDER BY week_starting;
 
 -- 6. Which customers were charged twice and not refunded?
 -- Finds two paid charges for the same amount on the same day, and any open billing ticket about it.
+-- Limit: it misses a pair charged just before and just after midnight.
 SELECT customers.customer_id, customers.name, date(payments.paid_on) AS charged_on, payments.amount, COUNT(*) AS charges,
   (SELECT MAX(ticket_id) FROM tickets
    WHERE tickets.customer_id = customers.customer_id AND topic = 'billing' AND tickets.status <> 'solved') AS open_ticket
