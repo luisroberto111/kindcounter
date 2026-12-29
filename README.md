@@ -47,4 +47,4 @@ You need Node.js 24.
 `npm test` checks the code. `npm run visitor` shows the version visitors see.
 
 ## Who did what
-I chose the idea and the demo company, approved the test questions and decided how the platform should work. Claude, an AI assistant, wrote the code, sample content and SQL queries, and proposed the marks. The test lab says whether a person has reviewed the marks of each run.
+I chose the idea and the demo company, approved the test questions, decided how the platform should work, reviewed every mark and published the site. Claude, an AI assistant, wrote the code, sample content and SQL queries, and proposed the marks and the fixes.

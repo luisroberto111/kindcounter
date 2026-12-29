@@ -238,3 +238,5 @@ body.hazel main { --green: #7a4a22; --green-dark: #5c3516; --green-soft: #f6eee6
   .score .bar { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+button.slim { min-height: 34px; padding: 3px 11px; font-size: .865rem; }
+.plainlist { margin: 0; padding-left: 19px; display: grid; gap: 5px; }

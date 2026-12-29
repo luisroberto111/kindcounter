@@ -8,21 +8,29 @@ const CAUSES = { missing_content: 'Missing content: no article covers it', wrong
 const complete = (r) => r.answered >= r.test_count && r.marked === r.answered;
 
 const STORY_CAUSE = { missing_content: 'No help article covered this question.', wrong_content: 'A help article was wrong or unclear.', bad_instruction: 'The agent\'s instructions were wrong or unclear.', model_error: 'The content was right, but the AI made a mistake.' };
+let original = false; // The home page shows the English translation first.
 function storySection(s) {
   if (s.status !== 'ok') return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' }, h('h2', {}, 'One failure and its fix'),
     h('p', { cls: 'muted' }, s.status === 'not_ready' ? `Test ${s.testId} is chosen, but it hasn't failed in one run and passed in the latest one.`
       : s.status === 'no_change' ? `Test ${s.testId} is ready. Describe the change in docs/featured-fix.md.`
       : 'No story yet. A real failed answer and its corrected version will appear here after two test runs.'));
-  const answer = (r, cls, label) => h('div', { cls: `answer ${cls}` }, h('div', { cls: 'row spread' }, h('strong', {}, r.run_name), h('span', { cls: `tag ${cls}` }, label)),
-    h('div', { cls: 'says', lang: r.language }, r.response), h('p', { cls: 'small muted' }, r.handed_off ? 'Handed to a person' : 'Not handed to a person'));
-  return h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' },
+  const tr = !original && s.translation, lang = tr ? 'en' : s.before.language;
+  const answer = (r, cls, label, text) => h('div', { cls: `answer ${cls}` }, h('div', { cls: 'row spread' }, h('strong', {}, r.run_name), h('span', { cls: `tag ${cls}` }, label)),
+    h('div', { cls: 'says', lang }, tr ? text : r.response), h('p', { cls: 'small muted' }, r.handed_off ? 'Handed to a person' : 'Not handed to a person'));
+  const box = h('section', { cls: 'card story', 'aria-label': 'One failure and its fix' },
     h('div', { cls: 'head' }, h('h2', {}, 'One failure and its fix'), s.english && markdown(s.english)),
-    h('blockquote', { cls: 'quote' }, h('span', { cls: 'small muted' }, `What the customer wrote (test ${s.testId})`), h('span', { lang: s.before.language }, s.before.question)),
-    h('div', { cls: 'pair' }, answer(s.before, 'fail', 'Failed'), answer(s.after, 'pass', 'Passed')),
-    h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What I changed'), markdown(s.change))),
-    h('details', {}, h('summary', {}, 'What a correct answer needed'), h('p', { lang: s.before.language }, s.before.expected_result)),
+    s.translation && h('div', { cls: 'row' }, h('span', { cls: 'small muted' }, tr ? 'Translated from Spanish. The real test was in Spanish.' : 'The original messages, in Spanish.'),
+      h('button', { type: 'button', cls: 'plain slim', onclick: () => { original = !original; const next = storySection(s); box.replaceWith(next); next.querySelector('.slim').focus({ preventScroll: true }); } }, tr ? 'Show the original' : 'Show the translation')),
+    h('blockquote', { cls: 'quote' }, h('span', { cls: 'small muted' }, `What the customer wrote (test ${s.testId})`), h('span', { lang }, tr ? tr.question : s.before.question)),
+    h('div', { cls: 'pair' }, answer(s.before, 'fail', 'Failed', tr && tr.before), answer(s.after, 'pass', 'Passed', tr && tr.after)),
+    h('div', { cls: 'pair' }, h('div', {}, h('h3', {}, 'Why it failed'), h('p', {}, STORY_CAUSE[s.before.failure_cause])), h('div', {}, h('h3', {}, 'What changed'), markdown(s.change))),
     h('p', {}, h('a', { href: '#/case-study' }, 'Read the full case study')));
+  return box;
 }
+
+const CREDITS = [
+  ['My part', ['Chose the idea: a help desk and a made-up invoicing company that uses it', 'Decided how it should work, with a live AI chat and one real failure shown openly', 'Approved the test questions before the first run', 'Reviewed every mark in the three test runs', 'Set the spending limit and published the site']],
+  ['Claude, an AI assistant', ['Wrote the code, the design and the SQL queries', 'Drafted the help articles, the agent\'s instructions and the test questions', 'Proposed the marks and the fixes', 'Wrote the first version of the case study']]];
 
 function overview() {
   const done = state.runs.filter(complete);
@@ -42,6 +50,8 @@ function overview() {
         h('div', { cls: 'cells', 'aria-hidden': 'true' }, Array.from({ length: r.answered }, (_, i) => h('i', { cls: i < r.passed ? '' : 'fail' })))))) : h('p', { cls: 'muted' }, progress),
       done.at(-1)?.notes && h('p', { cls: 'small muted' }, done.at(-1).notes)),
     storySection(state.story),
+    h('section', { cls: 'card', 'aria-label': 'What I did' }, h('h2', {}, 'What I did, and what the AI did'),
+      h('div', { cls: 'pair' }, CREDITS.map(([who, items]) => h('div', {}, h('h3', {}, who), h('ul', { cls: 'plainlist' }, items.map((x) => h('li', {}, x))))))),
     h('section', { cls: 'head', 'aria-label': 'What you can explore' }, h('h2', {}, 'What you can explore'),
       h('ul', { cls: 'links' }, places.map(([to, pic, title, text]) => h('li', {}, h('a', { href: `#/${to}` }, icon(pic), h('strong', {}, title), h('span', {}, text), icon('arrow', 'go')))))));
 }

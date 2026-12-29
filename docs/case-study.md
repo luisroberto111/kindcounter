@@ -38,7 +38,7 @@ The same 20 questions were sent again. Both failures were fixed and nothing got 
 ## Limits
 - The fixes were written after seeing the first 20 answers, so 20 of 20 shows that they worked, not that the agent is always right.
 - Each question was sent once per run. An AI can answer differently the next time.
-- Claude, the same AI family as the agent, proposed the marks. The test lab says whether a person has reviewed each run.
+- Claude, the same AI family as the agent, proposed the marks. I reviewed them afterwards, so the first opinion was still the AI's.
 - The questions are invented. Real customers are less predictable.
 
 ## What comes next
@@ -47,4 +47,4 @@ The same 20 questions were sent again. Both failures were fixed and nothing got 
 - Add a second demo company to check that the platform isn't tied to one business.
 
 ## How it was built
-I chose the idea and the demo company, approved the test questions and decided how the platform should work. Claude, an AI assistant, wrote the code, the sample content, the SQL queries and the first version of this text.
+I chose the idea and the demo company, approved the test questions, decided how the platform should work, reviewed every mark and published the site. Claude, an AI assistant, wrote the code, the sample content, the SQL queries and the first version of this text, and proposed the marks and the fixes.
